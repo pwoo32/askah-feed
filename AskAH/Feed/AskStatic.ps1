@@ -259,30 +259,54 @@ if (-not $state['recipes']) {
 }
 
 # ---------------------------------------------------------------- 3. quests (AskQuest's quest list)
-if (-not $state['quests'] -and (Test-Path $QuestDataFile)) {
+# Quest IDs: AskQuest's QuestData.lua plus static\questie-ids.txt (every Forever
+# quest QuestieDB knows, written by the cloud feed), so quests added since
+# QuestData.lua was built get Blizzard's gold, XP and rewards too. Blizzard
+# hotfixes quest rewards without a new build, so all quests are looked up
+# again once a day.
+$questIdsFile = Join-Path $Static 'questie-ids.txt'
+if ((Test-Path $QuestDataFile) -or (Test-Path $questIdsFile)) {
   $ids = @{}
-  foreach ($m in [regex]::Matches([IO.File]::ReadAllText($QuestDataFile), '(?m)^\[(\d+)\]=\{"')) { $ids[$m.Groups[1].Value] = 1 }
-  $todo = @($ids.Keys | Where-Object { -not $quests.ContainsKey($_) })
-  for ($s = 0; $s -lt $todo.Count; $s += 600) {
-    $chunk = $todo[$s..([Math]::Min($s + 599, $todo.Count - 1))]
-    $qb = Fetch-Many ($chunk | ForEach-Object { "/data/wow/quest/$_" }) 'static-forever'
-    foreach ($qid in $chunk) {
-      $p = "/data/wow/quest/$qid"
-      if (-not $qb.ContainsKey($p)) { continue }
-      if (-not $qb[$p]) { $quests[$qid] = ''; continue }
-      $q = Parse-Json $qb[$p]
-      $rw = G $q 'rewards'
-      $choice = (Arr (G $rw 'items' 'choice_of') | ForEach-Object { G $_ 'item' 'id' }) -join ','
-      $fixed = (Arr (G $rw 'items' 'items') | ForEach-Object { G $_ 'item' 'id' }) -join ','
-      $money = G $rw 'money' 'value'; if ($null -eq $money) { $money = 0 }
-      $quests[$qid] = '{0}|{1}|{2}|{3}|{4}' -f (G $rw 'experience'), $money, $choice, $fixed, (G $q 'type' 'id')
-    }
-    Save-Cache 'quests' $quests
+  if (Test-Path $QuestDataFile) {
+    foreach ($m in [regex]::Matches([IO.File]::ReadAllText($QuestDataFile), '(?m)^\[(\d+)\]=\{"')) { $ids[$m.Groups[1].Value] = 1 }
   }
-  if (@($ids.Keys | Where-Object { -not $quests.ContainsKey($_) }).Count -eq 0) { $state['quests'] = 1 }
-  $changed = $true
-  Save-Cache 'state' $state
-  Log ("quests: {0} of {1} found" -f @($quests.Values | Where-Object { $_ }).Count, $ids.Count)
+  if (Test-Path $questIdsFile) {
+    foreach ($l in [IO.File]::ReadAllLines($questIdsFile)) { $l = $l.Trim(); if ($l -match '^\d+$') { $ids[$l] = 1 } }
+  }
+  $now = [int][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+  $age = $now - [int]$state['questsAt']
+  if ($quests.Count -and $age -gt 86400) {
+    Log "quests: daily refresh (Blizzard hotfixes quest rewards between builds)"
+    $oldQuests = $quests
+    $quests = @{}
+    $state['questsAt'] = $now
+  } else { $oldQuests = @{} }
+  $todo = @($ids.Keys | Where-Object { -not $quests.ContainsKey($_) })
+  if ($todo.Count) {
+    for ($s = 0; $s -lt $todo.Count; $s += 600) {
+      $chunk = $todo[$s..([Math]::Min($s + 599, $todo.Count - 1))]
+      $qb = Fetch-Many ($chunk | ForEach-Object { "/data/wow/quest/$_" }) 'static-forever'
+      foreach ($qid in $chunk) {
+        $p = "/data/wow/quest/$qid"
+        if (-not $qb.ContainsKey($p)) { continue }
+        if (-not $qb[$p]) { $quests[$qid] = ''; continue }
+        $q = Parse-Json $qb[$p]
+        $rw = G $q 'rewards'
+        $choice = (Arr (G $rw 'items' 'choice_of') | ForEach-Object { G $_ 'item' 'id' }) -join ','
+        $fixed = (Arr (G $rw 'items' 'items') | ForEach-Object { G $_ 'item' 'id' }) -join ','
+        $money = G $rw 'money' 'value'; if ($null -eq $money) { $money = 0 }
+        $quests[$qid] = '{0}|{1}|{2}|{3}|{4}' -f (G $rw 'experience'), $money, $choice, $fixed, (G $q 'type' 'id')
+      }
+      Save-Cache 'quests' $quests
+    }
+    # anything Blizzard didn't answer this time keeps yesterday's answer
+    foreach ($k in @($oldQuests.Keys)) { if (-not $quests.ContainsKey($k)) { $quests[$k] = $oldQuests[$k] } }
+    Save-Cache 'quests' $quests
+    if (@($ids.Keys | Where-Object { -not $quests.ContainsKey($_) }).Count -eq 0) { $state['quests'] = 1; if (-not $state['questsAt']) { $state['questsAt'] = $now } }
+    $changed = $true
+    Save-Cache 'state' $state
+    Log ("quests: {0} of {1} found ({2} looked up)" -f @($quests.Values | Where-Object { $_ }).Count, $ids.Count, $todo.Count)
+  } elseif (-not $state['questsAt']) { $state['questsAt'] = $now; Save-Cache 'state' $state }
 }
 
 # ---------------------------------------------------------------- 4. items we need but Forever's list lacks
