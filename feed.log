@@ -1,0 +1,400 @@
+2026-12-04 12:40:27  static: checking Blizzard's game data build
+2026-12-04 12:40:28  static: done in 1 s
+2026-12-04 13:00:27  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 13:00:27  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 13:00:27  static: checking Blizzard's game data build
+2026-12-04 13:00:28  static: done in 1 s
+2026-12-04 13:20:41  house 123: 52963 auctions, 5572 items (sell rates updated, 5482 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-04 13:20:56  house 124: 58747 auctions, 5682 items (sell rates updated, 5009 listings resolved)
+2026-12-04 13:20:57  house 125: 2747 auctions, 847 items (sell rates updated, 179 listings resolved)
+2026-12-04 13:20:57  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 13:20:57  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 13:20:58  static: checking Blizzard's game data build
+2026-12-04 13:20:59  static: done in 1 s
+2026-12-04 13:21:18  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 13:21:18  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 13:21:19  static: checking Blizzard's game data build
+2026-12-04 13:21:21  static: done in 2 s
+2026-12-04 13:41:17  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 13:41:17  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 13:41:19  static: checking Blizzard's game data build
+2026-12-04 13:41:21  static: done in 2 s
+2026-12-04 14:01:17  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 14:01:17  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 14:01:18  static: checking Blizzard's game data build
+2026-12-04 14:01:20  static: done in 2 s
+2026-12-04 14:21:44  house 123: 53889 auctions, 5598 items (sell rates updated, 6251 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-04 14:22:13  house 124: 61307 auctions, 5697 items (sell rates updated, 5886 listings resolved)
+2026-12-04 14:22:15  house 125: 2905 auctions, 881 items (sell rates updated, 190 listings resolved)
+2026-12-04 14:22:15  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 14:22:15  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 14:22:16  static: checking Blizzard's game data build
+2026-12-04 14:22:17  static: items: looking up 1 new ones
+2026-12-04 14:22:18  static: items: looked up 1 new ones (3205 from Classic Era data, 378 not found)
+2026-12-04 14:22:22  static: wrote BlizzData.lua (16461 items, 8578 gear, 2494 recipes, 163 sets) and BlizzQuests.lua (3905 quests)
+2026-12-04 14:22:22  static: done in 5 s
+2026-12-04 14:41:16  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 14:41:16  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 14:41:17  static: checking Blizzard's game data build
+2026-12-04 14:41:19  static: done in 2 s
+2026-12-04 15:01:16  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 15:01:16  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 15:01:17  static: checking Blizzard's game data build
+2026-12-04 15:01:19  static: done in 2 s
+2026-12-04 15:21:45  house 123: 56812 auctions, 5675 items (sell rates updated, 5516 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-04 15:22:14  house 124: 63146 auctions, 5729 items (sell rates updated, 5747 listings resolved)
+2026-12-04 15:22:17  house 125: 2905 auctions, 865 items (sell rates updated, 249 listings resolved)
+2026-12-04 15:22:17  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 15:22:17  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 15:22:18  static: checking Blizzard's game data build
+2026-12-04 15:22:20  static: done in 2 s
+2026-12-04 15:41:16  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 15:41:16  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 15:41:17  static: checking Blizzard's game data build
+2026-12-04 15:41:19  static: done in 2 s
+2026-12-04 16:01:16  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 16:01:16  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 16:01:17  static: checking Blizzard's game data build
+2026-12-04 16:01:19  static: done in 2 s
+2026-12-04 16:21:44  house 123: 58877 auctions, 5702 items (sell rates updated, 6025 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-04 16:22:13  house 124: 65404 auctions, 5763 items (sell rates updated, 6201 listings resolved)
+2026-12-04 16:22:16  house 125: 3070 auctions, 885 items (sell rates updated, 166 listings resolved)
+2026-12-04 16:22:16  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 16:22:16  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 16:22:16  static: checking Blizzard's game data build
+2026-12-04 16:22:18  static: done in 2 s
+2026-12-04 16:41:17  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 16:41:17  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 16:41:17  static: checking Blizzard's game data build
+2026-12-04 16:41:19  static: done in 2 s
+2026-12-04 17:01:17  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 17:01:17  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 17:01:17  static: checking Blizzard's game data build
+2026-12-04 17:01:19  static: done in 2 s
+2026-12-04 17:21:46  house 123: 61370 auctions, 5743 items (sell rates updated, 6339 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-04 17:22:17  house 124: 66343 auctions, 5793 items (sell rates updated, 6590 listings resolved)
+2026-12-04 17:22:19  house 125: 3331 auctions, 930 items (sell rates updated, 221 listings resolved)
+2026-12-04 17:22:19  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 17:22:19  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 17:22:20  static: checking Blizzard's game data build
+2026-12-04 17:22:22  static: done in 2 s
+2026-12-04 17:41:17  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 17:41:17  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 17:41:17  static: checking Blizzard's game data build
+2026-12-04 17:41:19  static: done in 2 s
+2026-12-04 18:01:17  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 18:01:17  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 18:01:17  static: checking Blizzard's game data build
+2026-12-04 18:01:19  static: done in 2 s
+2026-12-04 18:21:47  house 123: 63353 auctions, 5773 items (sell rates updated, 6841 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-04 18:22:17  house 124: 66477 auctions, 5801 items (sell rates updated, 7287 listings resolved)
+2026-12-04 18:22:20  house 125: 3487 auctions, 967 items (sell rates updated, 218 listings resolved)
+2026-12-04 18:22:20  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 18:22:20  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 18:22:21  static: checking Blizzard's game data build
+2026-12-04 18:22:23  static: done in 2 s
+2026-12-04 18:41:17  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 18:41:17  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 18:41:17  static: checking Blizzard's game data build
+2026-12-04 18:41:19  static: done in 2 s
+2026-12-04 18:41:41  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 18:41:41  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 18:41:42  static: checking Blizzard's game data build
+2026-12-04 18:41:44  static: done in 2 s
+2026-12-04 19:01:36  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 19:01:37  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 19:01:37  static: checking Blizzard's game data build
+2026-12-04 19:01:39  static: done in 2 s
+2026-12-04 19:21:58  house 123: 63688 auctions, 5761 items (sell rates updated, 7411 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-04 19:22:20  house 124: 68215 auctions, 5811 items (sell rates updated, 6729 listings resolved)
+2026-12-04 19:22:22  house 125: 3543 auctions, 969 items (sell rates updated, 281 listings resolved)
+2026-12-04 19:22:22  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 19:22:22  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 19:22:23  static: checking Blizzard's game data build
+2026-12-04 19:22:24  static: done in 2 s
+2026-12-04 19:41:35  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 19:41:36  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 19:41:36  static: checking Blizzard's game data build
+2026-12-04 19:41:38  static: done in 2 s
+2026-12-04 20:01:35  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 20:01:35  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 20:01:36  static: checking Blizzard's game data build
+2026-12-04 20:01:37  static: done in 2 s
+2026-12-04 20:21:58  house 123: 65880 auctions, 5780 items (sell rates updated, 7683 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-04 20:22:21  house 124: 69973 auctions, 5828 items (sell rates updated, 7564 listings resolved)
+2026-12-04 20:22:24  house 125: 3611 auctions, 962 items (sell rates updated, 306 listings resolved)
+2026-12-04 20:22:24  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 20:22:24  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 20:22:24  static: checking Blizzard's game data build
+2026-12-04 20:22:26  static: done in 2 s
+2026-12-04 20:41:36  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 20:41:36  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 20:41:37  static: checking Blizzard's game data build
+2026-12-04 20:41:38  static: done in 2 s
+2026-12-04 21:01:36  your auctions: 4 followed, 2 probably sold in the last 3 days
+2026-12-04 21:01:36  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 21:01:36  static: checking Blizzard's game data build
+2026-12-04 21:01:38  static: done in 2 s
+2026-12-04 21:21:56  house 123: 67288 auctions, 5782 items (sell rates updated, 7163 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-04 21:22:18  house 124: 71803 auctions, 5839 items (sell rates updated, 7847 listings resolved)
+2026-12-04 21:22:20  house 125: 3814 auctions, 1022 items (sell rates updated, 248 listings resolved)
+2026-12-04 21:22:20  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-04 21:22:20  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 21:22:21  static: checking Blizzard's game data build
+2026-12-04 21:22:22  static: done in 2 s
+2026-12-04 21:41:35  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-04 21:41:35  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 21:41:36  static: checking Blizzard's game data build
+2026-12-04 21:41:37  static: done in 2 s
+2026-12-04 22:01:36  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-04 22:01:36  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 22:01:36  static: checking Blizzard's game data build
+2026-12-04 22:01:38  static: done in 2 s
+2026-12-04 22:21:59  house 123: 68518 auctions, 5860 items (sell rates updated, 8817 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-04 22:22:24  house 124: 75263 auctions, 5861 items (sell rates updated, 7322 listings resolved)
+2026-12-04 22:22:27  house 125: 3952 auctions, 1048 items (sell rates updated, 334 listings resolved)
+2026-12-04 22:22:27  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-04 22:22:27  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 22:22:27  static: checking Blizzard's game data build
+2026-12-04 22:22:29  static: done in 2 s
+2026-12-04 22:41:36  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-04 22:41:36  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 22:41:37  static: checking Blizzard's game data build
+2026-12-04 22:41:38  static: done in 2 s
+2026-12-04 23:01:36  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-04 23:01:36  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 23:01:36  static: checking Blizzard's game data build
+2026-12-04 23:01:38  static: done in 2 s
+2026-12-04 23:21:58  house 123: 70923 auctions, 5847 items (sell rates updated, 8258 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-04 23:22:22  house 124: 76104 auctions, 5882 items (sell rates updated, 8913 listings resolved)
+2026-12-04 23:22:24  house 125: 4020 auctions, 1059 items (sell rates updated, 380 listings resolved)
+2026-12-04 23:22:24  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-04 23:22:24  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 23:22:25  static: checking Blizzard's game data build
+2026-12-04 23:22:27  static: done in 2 s
+2026-12-04 23:41:36  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-04 23:41:36  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-04 23:41:37  static: checking Blizzard's game data build
+2026-12-04 23:41:38  static: done in 2 s
+2026-12-05 00:01:36  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 00:01:36  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 00:01:36  static: checking Blizzard's game data build
+2026-12-05 00:01:38  static: done in 2 s
+2026-12-05 00:01:58  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 00:01:58  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 00:01:59  static: checking Blizzard's game data build
+2026-12-05 00:02:01  static: done in 3 s
+2026-12-05 00:22:27  house 123: 72821 auctions, 5892 items (sell rates updated, 8429 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 00:23:02  house 124: 79641 auctions, 5914 items (sell rates updated, 7605 listings resolved)
+2026-12-05 00:23:05  house 125: 4022 auctions, 1067 items (sell rates updated, 357 listings resolved)
+2026-12-05 00:23:05  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 00:23:05  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 00:23:06  static: checking Blizzard's game data build
+2026-12-05 00:23:09  static: done in 3 s
+2026-12-05 00:41:53  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 00:41:53  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 00:41:54  static: checking Blizzard's game data build
+2026-12-05 00:41:56  static: done in 3 s
+2026-12-05 01:01:53  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 01:01:53  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 01:01:54  static: checking Blizzard's game data build
+2026-12-05 01:01:56  static: done in 3 s
+2026-12-05 01:22:29  house 123: 74432 auctions, 5936 items (sell rates updated, 8607 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 01:23:07  house 124: 80172 auctions, 5915 items (sell rates updated, 9364 listings resolved)
+2026-12-05 01:23:10  house 125: 4017 auctions, 1057 items (sell rates updated, 451 listings resolved)
+2026-12-05 01:23:10  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 01:23:10  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 01:23:11  static: checking Blizzard's game data build
+2026-12-05 01:23:13  static: done in 2 s
+2026-12-05 01:41:53  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 01:41:53  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 01:41:54  static: checking Blizzard's game data build
+2026-12-05 01:41:56  static: done in 3 s
+2026-12-05 02:01:53  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 02:01:53  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 02:01:54  static: checking Blizzard's game data build
+2026-12-05 02:01:56  static: done in 3 s
+2026-12-05 02:22:27  house 123: 73448 auctions, 5918 items (sell rates updated, 8823 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 02:23:04  house 124: 80326 auctions, 5898 items (sell rates updated, 8852 listings resolved)
+2026-12-05 02:23:08  house 125: 4119 auctions, 1098 items (sell rates updated, 294 listings resolved)
+2026-12-05 02:23:08  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 02:23:08  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 02:23:09  static: checking Blizzard's game data build
+2026-12-05 02:23:11  static: done in 3 s
+2026-12-05 02:41:53  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 02:41:53  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 02:41:54  static: checking Blizzard's game data build
+2026-12-05 02:41:56  static: done in 3 s
+2026-12-05 03:01:53  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 03:01:53  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 03:01:54  static: checking Blizzard's game data build
+2026-12-05 03:01:56  static: done in 3 s
+2026-12-05 03:22:26  house 123: 72797 auctions, 5927 items (sell rates updated, 7533 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 03:23:02  house 124: 78466 auctions, 5887 items (sell rates updated, 8193 listings resolved)
+2026-12-05 03:23:05  house 125: 4139 auctions, 1107 items (sell rates updated, 271 listings resolved)
+2026-12-05 03:23:06  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 03:23:06  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 03:23:07  static: checking Blizzard's game data build
+2026-12-05 03:23:09  static: done in 3 s
+2026-12-05 03:41:53  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 03:41:53  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 03:41:54  static: checking Blizzard's game data build
+2026-12-05 03:41:56  static: done in 3 s
+2026-12-05 04:01:53  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 04:01:53  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 04:01:54  static: checking Blizzard's game data build
+2026-12-05 04:01:56  static: done in 3 s
+2026-12-05 04:22:26  house 123: 70110 auctions, 5928 items (sell rates updated, 7986 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 04:23:02  house 124: 75512 auctions, 5842 items (sell rates updated, 8303 listings resolved)
+2026-12-05 04:23:05  house 125: 3798 auctions, 1071 items (sell rates updated, 434 listings resolved)
+2026-12-05 04:23:05  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 04:23:05  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 04:23:06  static: checking Blizzard's game data build
+2026-12-05 04:23:08  static: done in 3 s
+2026-12-05 04:41:53  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 04:41:53  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 04:41:53  static: checking Blizzard's game data build
+2026-12-05 04:41:56  static: done in 3 s
+2026-12-05 05:01:53  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 05:01:53  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 05:01:54  static: checking Blizzard's game data build
+2026-12-05 05:01:56  static: done in 3 s
+2026-12-05 05:22:25  house 123: 67900 auctions, 5876 items (sell rates updated, 5635 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 05:22:59  house 124: 72108 auctions, 5791 items (sell rates updated, 7046 listings resolved)
+2026-12-05 05:23:02  house 125: 3631 auctions, 1064 items (sell rates updated, 254 listings resolved)
+2026-12-05 05:23:02  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 05:23:02  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 05:23:03  static: checking Blizzard's game data build
+2026-12-05 05:23:05  static: done in 3 s
+2026-12-05 05:23:32  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 05:23:32  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 05:23:33  static: checking Blizzard's game data build
+2026-12-05 05:23:35  static: done in 2 s
+2026-12-05 05:43:21  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 05:43:21  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 05:43:22  static: checking Blizzard's game data build
+2026-12-05 05:43:24  static: done in 2 s
+2026-12-05 06:03:21  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 06:03:21  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 06:03:22  static: checking Blizzard's game data build
+2026-12-05 06:03:24  static: done in 2 s
+2026-12-05 06:23:44  house 123: 63801 auctions, 5834 items (sell rates updated, 6193 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 06:24:06  house 124: 68212 auctions, 5751 items (sell rates updated, 6388 listings resolved)
+2026-12-05 06:24:09  house 125: 3269 auctions, 982 items (sell rates updated, 333 listings resolved)
+2026-12-05 06:24:09  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 06:24:09  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 06:24:09  static: checking Blizzard's game data build
+2026-12-05 06:24:11  static: done in 2 s
+2026-12-05 06:43:20  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 06:43:20  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 06:43:21  static: checking Blizzard's game data build
+2026-12-05 06:43:22  static: done in 2 s
+2026-12-05 07:03:21  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 07:03:21  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 07:03:21  static: checking Blizzard's game data build
+2026-12-05 07:03:23  static: done in 2 s
+2026-12-05 07:23:40  house 123: 60052 auctions, 5774 items (sell rates updated, 5260 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 07:24:00  house 124: 64700 auctions, 5686 items (sell rates updated, 5324 listings resolved)
+2026-12-05 07:24:02  house 125: 3057 auctions, 922 items (sell rates updated, 182 listings resolved)
+2026-12-05 07:24:02  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 07:24:02  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 07:24:03  static: checking Blizzard's game data build
+2026-12-05 07:24:04  static: done in 2 s
+2026-12-05 07:43:21  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 07:43:21  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 07:43:21  static: checking Blizzard's game data build
+2026-12-05 07:43:23  static: done in 2 s
+2026-12-05 08:03:21  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 08:03:21  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 08:03:22  static: checking Blizzard's game data build
+2026-12-05 08:03:23  static: done in 2 s
+2026-12-05 08:23:40  house 123: 57199 auctions, 5680 items (sell rates updated, 5576 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 08:24:00  house 124: 61422 auctions, 5651 items (sell rates updated, 5552 listings resolved)
+2026-12-05 08:24:02  house 125: 2904 auctions, 892 items (sell rates updated, 232 listings resolved)
+2026-12-05 08:24:02  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 08:24:02  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 08:24:03  static: checking Blizzard's game data build
+2026-12-05 08:24:04  static: done in 2 s
+2026-12-05 08:43:21  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 08:43:21  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 08:43:22  static: checking Blizzard's game data build
+2026-12-05 08:43:23  static: done in 2 s
+2026-12-05 09:03:21  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 09:03:21  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 09:03:21  static: checking Blizzard's game data build
+2026-12-05 09:03:23  static: done in 2 s
+2026-12-05 09:23:39  house 123: 54787 auctions, 5636 items (sell rates updated, 5919 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 09:23:59  house 124: 58921 auctions, 5612 items (sell rates updated, 5598 listings resolved)
+2026-12-05 09:24:01  house 125: 2746 auctions, 875 items (sell rates updated, 274 listings resolved)
+2026-12-05 09:24:01  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 09:24:01  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 09:24:01  static: checking Blizzard's game data build
+2026-12-05 09:24:03  static: done in 2 s
+2026-12-05 09:43:21  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 09:43:21  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 09:43:22  static: checking Blizzard's game data build
+2026-12-05 09:43:23  static: done in 2 s
+2026-12-05 10:03:21  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 10:03:21  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 10:03:21  static: checking Blizzard's game data build
+2026-12-05 10:03:23  static: done in 2 s
+2026-12-05 10:23:39  house 123: 55257 auctions, 5666 items (sell rates updated, 5138 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 10:23:58  house 124: 57925 auctions, 5612 items (sell rates updated, 5929 listings resolved)
+2026-12-05 10:23:59  house 125: 2616 auctions, 822 items (sell rates updated, 327 listings resolved)
+2026-12-05 10:23:59  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 10:23:59  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 10:24:00  static: checking Blizzard's game data build
+2026-12-05 10:24:01  static: done in 2 s
+2026-12-05 10:43:20  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 10:43:20  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 10:43:21  static: checking Blizzard's game data build
+2026-12-05 10:43:22  static: done in 2 s
+2026-12-05 10:43:39  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 10:43:39  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 10:43:40  static: checking Blizzard's game data build
+2026-12-05 10:43:42  static: done in 3 s
+2026-12-05 11:03:38  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 11:03:38  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 11:03:39  static: checking Blizzard's game data build
+2026-12-05 11:03:41  static: done in 2 s
+2026-12-05 11:24:06  house 123: 55810 auctions, 5675 items (sell rates updated, 6310 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 11:24:34  house 124: 58515 auctions, 5625 items (sell rates updated, 6220 listings resolved)
+2026-12-05 11:24:36  house 125: 2643 auctions, 835 items (sell rates updated, 232 listings resolved)
+2026-12-05 11:24:36  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 11:24:36  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 11:24:37  static: checking Blizzard's game data build
+2026-12-05 11:24:39  static: done in 3 s
+2026-12-05 11:43:37  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 11:43:37  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 11:43:37  static: checking Blizzard's game data build
+2026-12-05 11:43:40  static: done in 3 s
+2026-12-05 12:03:37  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 12:03:37  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 12:03:38  static: checking Blizzard's game data build
+2026-12-05 12:03:40  static: done in 3 s
+2026-12-05 12:24:05  house 123: 57629 auctions, 5661 items (sell rates updated, 6641 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 12:24:33  house 124: 60352 auctions, 5645 items (sell rates updated, 6643 listings resolved)
+2026-12-05 12:24:36  house 125: 2839 auctions, 873 items (sell rates updated, 190 listings resolved)
+2026-12-05 12:24:36  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 12:24:36  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 12:24:37  static: checking Blizzard's game data build
+2026-12-05 12:24:39  static: done in 3 s
+2026-12-05 12:43:37  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 12:43:37  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 12:43:38  static: checking Blizzard's game data build
+2026-12-05 12:43:40  static: done in 3 s
+2026-12-05 13:03:37  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 13:03:37  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 13:03:38  static: checking Blizzard's game data build
+2026-12-05 13:03:40  static: done in 3 s
+2026-12-05 13:24:06  house 123: 61517 auctions, 5749 items (sell rates updated, 6078 listings resolved; listing lengths (1 = real, -1 = not known yet): 2h:-1 8h:-1 12h:-1 24h:-1 48h:-1)
+2026-12-05 13:24:34  house 124: 63585 auctions, 5711 items (sell rates updated, 6497 listings resolved)
+2026-12-05 13:24:37  house 125: 2844 auctions, 892 items (sell rates updated, 329 listings resolved)
+2026-12-05 13:24:37  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 13:24:37  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 13:24:38  static: checking Blizzard's game data build
+2026-12-05 13:24:40  static: done in 3 s
+2026-12-05 13:43:37  your auctions: 3 followed, 1 probably sold in the last 3 days
+2026-12-05 13:43:37  wrote FeedData.lua: 3 house(s), your group 5. /reload in game to load it.
+2026-12-05 13:43:38  static: checking Blizzard's game data build
+2026-12-05 13:43:41  static: done in 3 s
