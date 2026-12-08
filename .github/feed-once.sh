@@ -35,10 +35,11 @@ cp main/AskQuest/BlizzQuests.lua data/ 2>/dev/null || true
 
 cd data
 git add -A
-# FeedData.lua gets a new timestamp every pass; publish only when something
-# real changed (a new snapshot, your auctions, game data)
-if git diff --cached --quiet -- . ':!feed.log' ':!FeedData.lua' && \
-   [ "$(git diff --cached -U0 -- FeedData.lua | grep -c '^[-+][^-+]')" -le 2 ]; then
+# FeedData.lua is rewritten every pass; publish only when something real
+# changed: a new Blizzard snapshot (state/house-*.json), your auctions
+# (state/mine.json) or game data. Passes run every 5 minutes, so this keeps
+# your PC from downloading the same prices again and again.
+if git diff --cached --quiet -- state static BlizzData.lua BlizzQuests.lua; then
   echo "Nothing new from Blizzard; not publishing."
 else
   b="run$(date +%s)"

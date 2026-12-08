@@ -1,13 +1,13 @@
 # askah-feed
 
-Runs the AskAH auction house feed on GitHub every 20 minutes, so prices, sell
+Runs the AskAH auction house feed on GitHub every 5 minutes, so prices, sell
 rates and "did my auction sell?" keep updating while your PC is off.
 
 ## How it fits together
 
 - **`.github/workflows/feed.yml`** runs `AskAH/Feed/AskAHFeed.ps1` (auction
   snapshots, sell rates, your auctions) and then `AskStatic.ps1` (Blizzard game
-  data) every 20 minutes (`.github/feed-once.sh` is one pass). Each run does
+  data) every 5 minutes (`.github/feed-once.sh` is one pass). Each run does
   passes for about 5.5 hours, then starts the next run itself, because
   GitHub's cron schedule is unreliable; a 3-hourly cron restarts the chain if
   it ever breaks. To stop it: cancel the running run, or disable the workflow. Your Blizzard API keys come from the repo secrets
@@ -20,7 +20,7 @@ rates and "did my auction sell?" keep updating while your PC is off.
   the auction IDs of your own listings, taken from AskAH's SavedVariables.
 - **`pc/`**: the scripts for your PC. They go in `Interface\AddOns\AskAH\Feed`.
   `Sync.ps1` downloads the newest files and uploads your auctions, hidden, every
-  20 minutes and at logon (`Install-Sync.cmd`).
+  5 minutes and at logon (`Install-Sync.cmd`).
 
 WoW can't reach the internet, so in game you still `/reload` (or log in) to load
 what the sync downloaded.
