@@ -1,11 +1,12 @@
 # Sync.ps1
-# The AH feed now runs on GitHub (every 20 minutes, PC on or off). This keeps
+# The AH feed now runs on GitHub (checks Blizzard every 5 minutes, PC on or off). This keeps
 # your addons up to date from it, with no window:
 #  - downloads the newest FeedData.lua, BlizzData.lua and BlizzQuests.lua
 #  - uploads what the feed needs from AskAH's SavedVariables (your house group,
 #    realm and the auction IDs of your own listings, nothing else), so GitHub
 #    can tell when your auctions sell
-# Install-Sync.cmd runs it every 20 minutes and when you log in to Windows.
+# Install-Sync.cmd runs it every 5 minutes and when you log in to Windows.
+# Each run is one small GitHub call unless there's something new.
 #
 # Settings: sync.json next to this file.
 #   repo   "owner/name" of the GitHub repo

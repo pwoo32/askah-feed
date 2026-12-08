@@ -4,8 +4,10 @@
 # from there and uploads your own auctions to the "pc" branch.
 #
 # GitHub's own schedule (cron) is unreliable and on this repo never started,
-# so each run keeps itself going: it does a pass every 20 minutes for about
-# five and a half hours, then starts the next run. The cron below is only a
+# so each run keeps itself going: it checks Blizzard every 5 minutes for
+# about five and a half hours, then starts the next run. Blizzard makes a new
+# auction snapshot about once an hour; a check between snapshots is a cheap
+# "nothing new" (If-Modified-Since), so a new one is picked up within ~5 min. The cron below is only a
 # backup that restarts the chain if it ever breaks. Public repo: no cost.
 name: AH feed
 
@@ -56,7 +58,7 @@ jobs:
             echo "Add BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET under Settings > Secrets and variables > Actions"; exit 1
           fi
 
-      - name: Feed passes every 20 minutes
+      - name: Feed passes every 5 minutes
         run: |
           start=$(date +%s)
           rebuild='${{ inputs.rebuild_static }}'
@@ -69,7 +71,7 @@ jobs:
             rebuild=false
             # stop after ~5h20m so the next run can take over well before the 6h limit
             [ $(( $(date +%s) - start )) -gt 19200 ] && break
-            sleep $(( 1200 - ( $(date +%s) - t0 ) % 1200 ))
+            sleep $(( 300 - ( $(date +%s) - t0 ) % 300 ))
           done
 
       - name: Start the next run
