@@ -46,7 +46,7 @@ function B.Item(id)
 end
 
 local gearCache = {}
--- { armor, dps, speed, min, max, stats = { STR = 5, ... }, set, classes = { [classID] = true }, bind }
+-- { armor, dps, speed, min, max, stats = { STR = 5, ... }, set, classes = { [classID] = true }, bind, effects = { ... } }
 function B.Gear(id)
   id = tonumber(id)
   if not id or not B.Available() then return nil end
@@ -61,6 +61,10 @@ function B.Gear(id)
   if p[8] and p[8] ~= "" then
     c.classes = {}
     for x in p[8]:gmatch("%d+") do c.classes[tonumber(x)] = true end
+  end
+  c.effects = {}
+  for encoded in (p[10] or ""):gmatch("[^;]+") do
+    c.effects[#c.effects + 1] = encoded:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end)
   end
   gearCache[id] = c
   return c
