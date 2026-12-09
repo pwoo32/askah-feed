@@ -353,13 +353,12 @@ end
 -- (random "of the Bear" suffixes). Returns the texts it counted.
 function E.Add(s, link, isWeapon)
   local lines = Lines(link)
-  if #lines == 0 then return {} end
   local wspeed, wdps = MainHand()
+  local B = AskAHBlizzAPI
+  local g = B and B.Gear and B.Gear(tonumber(link:match("item:(%d+)")))
   if isWeapon then
     -- the new weapon's own speed and DPS drive its procs (Blizzard data first,
     -- then what the tooltip prints)
-    local B = AskAHBlizzAPI
-    local g = B and B.Gear and B.Gear(tonumber(link:match("item:(%d+)")))
     if g and g.speed and g.speed > 0 then wspeed = g.speed end
     if g and g.dps and g.dps > 0 then wdps = g.dps end
     for _, l in ipairs(lines) do
@@ -369,6 +368,18 @@ function E.Add(s, link, isWeapon)
   end
   local ctx = { wspeed = wspeed, wdps = wdps }
   local used = {}
+  local hasTooltipEffect = false
+  for _, l in ipairs(lines) do
+    local low = Clean(l):lower()
+    if low:find("^chance on hit:") or low:find("^use:") or low:find("^equip:") then
+      hasTooltipEffect = true; break
+    end
+  end
+  if not hasTooltipEffect and g and g.effects then
+    for _, text in ipairs(g.effects) do
+      if E.AddText(s, text, ctx) then used[#used + 1] = text end
+    end
+  end
   local ench = {}
   for _, l in ipairs(E.EnchantLines(link)) do ench[l] = true end
   local tip, enchStats = {}, {}
