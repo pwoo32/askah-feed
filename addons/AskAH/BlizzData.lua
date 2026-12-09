@@ -1,0 +1,2 @@
+-- BlizzData.lua
+-- Written by Feed\AskStatic.ps1 (Blizzard game data: items, gear, sets, recipes). Empty until it has run.

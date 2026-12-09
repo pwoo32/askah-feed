@@ -1,5 +1,8 @@
 # askah-feed
 
+Also holds the addon source (`addons/`) and `AGENTS.md`, the handoff for coding
+agents such as Codex: start there.
+
 Runs the AskAH auction house feed on GitHub every 5 minutes, so prices, sell
 rates and "did my auction sell?" keep updating while your PC is off.
 

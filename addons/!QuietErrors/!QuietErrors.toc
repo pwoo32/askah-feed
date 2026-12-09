@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: !QuietErrors
+## Notes: Logs Lua errors quietly instead of popping up the error window. /errors to view them.
+## Author: Philip Woo
+## Version: 1.0.0
+## SavedVariables: QuietErrorsDB
+
+QuietErrors.lua

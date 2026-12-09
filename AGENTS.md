@@ -1,0 +1,181 @@
+# AGENTS.md: handoff for coding agents (Codex, Claude, others)
+
+This repo holds the owner's own World of Warcraft **WoW: Forever** addons
+(AskAH, AskQuest, !QuietErrors) and the GitHub Actions auction-house feed that
+keeps AskAH's prices current. Claude normally works on it; Codex is the backup.
+Read this whole file before changing anything.
+
+If you were opened in the PC's `Interface\AddOns` folder instead of the repo:
+the repo is https://github.com/pwoo32/askah-feed, and its `addons/` folder
+mirrors the `AskAH`, `AskQuest` and `!QuietErrors` folders here.
+
+## Standing rule from the owner
+
+Before building any feature, look beyond the obvious approach: check for
+outside data sources, official or community APIs, existing addons/tools, and
+recent changes (search the web for the newest info; WoW: Forever gets hotfixes
+almost daily). Tell the owner up front about a better option, even if it needs
+setup from them. Write replies in plain, short sentences.
+
+## Repo layout
+
+| Path | What |
+|---|---|
+| `addons/AskAH/` | AskAH addon source, exactly as installed in `Interface\AddOns\AskAH` |
+| `addons/AskQuest/` | AskQuest addon source |
+| `addons/!QuietErrors/` | Small error-catcher addon (not currently installed; the owner uses BugGrabber + BugSack) |
+| `notes/` | Decisions and logs: `forever-balance-log.md` (hotfix -> stat-weight changes), `deposit-guard.md` (taint lesson) |
+| `.github/workflows/feed.yml`, `.github/feed-once.sh` | Cloud AH feed (runs every 5 min on Actions) |
+| `AskAH/Feed/AskAHFeed.ps1`, `AskAH/Feed/AskStatic.ps1` | **The copies the cloud feed runs.** Separate from `addons/AskAH/Feed/` |
+| `AskQuest/QuestData.lua` | Copy the feed reads to know which quest IDs to look up |
+| `pc/` | Scripts for the owner's PC (`Sync.ps1` etc.); same files as `addons/AskAH/Feed/` |
+| `data` branch | Feed output: `FeedData.lua`, `BlizzData.lua`, `BlizzQuests.lua`, `state/`, `static/`, `feed.log`. Replaced each run |
+| `pc` branch | `mine.lua`, uploaded by the PC: house group, realm, the owner's own auction IDs |
+
+The `addons/` snapshot was taken from the live PC install on 2026-12-09
+(AskAH 0.18.12, AskQuest 0.8.5, !QuietErrors 1.0.0). `FeedData.lua`,
+`BlizzData.lua` and `BlizzQuests.lua` are committed as empty stubs: the real
+ones are generated and come from the `data` branch.
+
+**Known drift (fix with care):** `addons/AskAH/Feed/AskStatic.ps1` is newer
+than the root `AskAH/Feed/AskStatic.ps1` the cloud feed runs. The newer one adds
+QuestieDB quest IDs (`static/questie-ids.txt`) and item spell descriptions (a
+10th `|`-field in the gear record, read by `addons/AskAH/Blizz.lua` as
+`effects`). Until the root copy is updated, BlizzData.lua from the cloud has no
+effect text. Copying it over changes the live feed, so test a pass first.
+
+## Where things live on the owner's PC (Windows)
+
+- Game: `F:\games\World of Warcraft\_forever_\`
+- Addons: `F:\games\World of Warcraft\_forever_\Interface\AddOns\` (`AskAH`, `AskQuest`, plus Questie, QuestieDB, Bagnon, Details, BugGrabber/BugSack and others)
+- Account-wide SavedVariables: `...\_forever_\WTF\Account\<ACCOUNT>\SavedVariables\AskAH.lua` and `AskQuest.lua` (`AskAHDB`, `AskQuestDB`; `QuietErrorsDB` if installed). WoW writes them on `/reload` or logout and keeps `.bak` copies.
+- Per-character settings: `...\WTF\Account\<ACCOUNT>\<Realm>\<Character>\`
+- Feed on the PC: `Interface\AddOns\AskAH\Feed\` holds `Sync.ps1` + `sync.json` (GitHub token) and the older local-feed scripts + `config.json` (Blizzard API keys). **Never read out, copy or commit `config.json`, `sync.json`, `sync-state.json`, `*.log`, `state/`, `static/`.** `.gitignore` covers them under `addons/`.
+- WoW only loads `.lua`/`.toc` listed in the `.toc`; extra files (this AGENTS.md, README.md) in the AddOns folder are ignored by the game.
+
+## What each addon does
+
+### AskAH (`/askah`, version in `AskAH.toc`)
+Tooltip helper for gold and gear. Hover an item: AH price, vendor price,
+auction-it/vendor-it/keep-it verdict after cut and deposit, and for gear "can
+you wear it" and "is it an upgrade" scored for your spec. Also a deals window
+at the AH, sales tracking, deposits at risk, guide tab, item level display.
+Load order is the `.toc` order. Key files:
+- `Core.lua`: slash commands, search, AH hook. `Options.lua`: settings page.
+- `Data.lua`: reads live game data into `AskAHDB` (AH scans via `C_AuctionHouse.ReplicateItems`, character, bags, bank, reputations). `Data.DetectAH()` picks faction vs neutral AH.
+- `Tooltip.lua`: the main feature; spec stat weights (`HP_PER_STA = 15`). `Effects.lua`: values Equip/Use/Chance-on-hit and set bonuses.
+- `SellAdvice.lua`: AH-or-vendor math (cut, deposit, sell chance, per-AH learned deposit). `Deals.lua`, `Sales.lua`, `Deposits.lua`.
+- `Feed.lua` merges `FeedData.lua` (Blizzard AH snapshots) at login. `Blizz.lua` reads `BlizzData.lua` (items, gear stats, sets, recipes, vendor prices).
+- `Professions.lua`, `ProfTips.lua`, `Guides.lua`: profession routes and "you need this to level X". `Knowledge.lua`: guide tab content (gold routes, leveling, Commerce Authority, talents).
+- `ItemLevel.lua`, `UI.lua`, `Style.lua`.
+
+### AskQuest (`/aq`)
+Ask "best quest here", "most gold in Arathi", etc. and get a ranked chart;
+reward and worth-it panel at quest givers and in the quest log; chains that
+lead into dungeons; coordinates box; boat/zeppelin markers; Questie tracker
+coordinates. Key files: `Core.lua` (question parsing, ranking), `Reward.lua`
+(reward value, upgrade check; reuses AskAH prices/spec if loaded),
+`QuestData.lua` + `Objectives.lua` (**generated, don't hand-edit**),
+`Live.lua` (reads installed QuestieDB live), `Blizz.lua` (`BlizzQuests.lua`
+from the feed), `Forever.lua` (hand-kept Forever hotfix overrides),
+`Chain.lua`, `Guide.lua` (Prot Warrior route), `Hooks.lua`, `UI.lua`,
+`Coords.lua`, `Transport.lua`, `TrackerCoords.lua`, `Blocked.lua` (names the
+addon behind "action blocked" errors).
+
+### !QuietErrors (`/errors`)
+Replaces the Lua error handler and keeps errors in a list instead of popping
+them up. Touches no Blizzard frame.
+
+**`Effects.lua` is shared:** `addons/AskAH/Effects.lua` and
+`addons/AskQuest/Effects.lua` must stay byte-identical. Edit one, copy to the other.
+
+## How the AH feed and sync work
+
+1. `.github/workflows/feed.yml` runs every 5 minutes on GitHub Actions (each
+   run loops ~5.5 h then re-dispatches itself; a 3-hourly cron restarts a
+   broken chain). Secrets: `BLIZZARD_CLIENT_ID`, `BLIZZARD_CLIENT_SECRET`.
+   Variables: `REGION` (us), `FEED_GROUP`, `TZ` (America/New_York).
+2. `feed-once.sh` restores state from the `data` branch, writes a temp
+   `config.json` from secrets, runs `AskAHFeed.ps1` (Blizzard
+   `dynamic-forever` auction snapshots -> prices, sell rates, "did my auction
+   sell") then `AskStatic.ps1` (`static-forever` game data when the build
+   changes, Classic Era `classic1x` as fallback), and force-publishes to `data`
+   only if something changed.
+3. On the PC, `Sync.ps1` (scheduled task, hidden, every 5 min + at logon via
+   `Install-Sync.cmd`) downloads `FeedData.lua`/`BlizzData.lua`/`BlizzQuests.lua`
+   from `data` into the addon folders and uploads the owner's auction IDs
+   (from SavedVariables) to the `pc` branch.
+4. Addons can't use the network. New data loads in game only on `/reload` or login.
+
+Scripts must run in both Windows PowerShell 5.1 (PC) and `pwsh` on Linux (Actions).
+
+## WoW: Forever specifics and pitfalls learned
+
+- **Forever is not Classic Era.** It's a 1.x-style game on the modern client
+  (`## Interface: 16001`, modern APIs like `C_AuctionHouse`, `C_Reputation`,
+  `C_QuestLog`) with its own balance. Verify every Classic fact (drop, quest
+  reward, recipe, vendor price, stat) against Forever sources before using it.
+  Blizzard data: `static-forever` / `dynamic-forever` namespaces; ~3,200 items
+  exist only in Classic Era data, and the game's own data wins for those.
+- **Price at live listings, not averages.** Use the current lowest real
+  listings (latest feed snapshot or the owner's own scan) to price items and
+  advice, not a historical or market average.
+- **Detect which AH is open by the auctioneer**, not the zone:
+  `UnitFactionGroup("npc")` (Alliance/Horde = faction AH; nil/Neutral =
+  goblin AH in Booty Bay, Gadgetzan, Everlook). Zone-only detection once saved
+  a neutral scan as faction prices. `/askah ahtype` overrides.
+- **AH economics (measured on Forever):** cut 5% faction, 15% neutral.
+  Deposit = 60% of vendor price (48 h) at both; unstackable items at neutral
+  = 300%. Minimum deposit 1c. See `notes/forever-balance-log.md`.
+- **Use the newer reputation API:** `C_Reputation.GetNumFactions` /
+  `C_Reputation.GetFactionDataByIndex` first, `GetFactionInfo` only as a fallback.
+- **Stamina = 15 health** on Forever (hotfix 2026-12-01, was 10). "+N Health"
+  counts as N/15 Stamina. Healing/absorbs got +25% on 2026-12-08.
+- **Taint:** never replace methods on Blizzard frames (e.g. the AH sell frame's
+  `GetDepositAmount`); it blocks the Post button. Use `hooksecurefunc` and
+  events only. Open the world map only with `C_Map.OpenWorldMap` (calling
+  `OpenWorldMap()`/`WorldMapFrame:SetMapID()` caused combat taint).
+- **Stat weights follow hotfixes.** When a Forever hotfix touches warrior,
+  stats, armor or enemy damage, update `Tooltip.lua` weights and
+  `AskQuest/Reward.lua` `Weights`, and log it in `notes/forever-balance-log.md`.
+- Good sources: Blizzard WoW: Forever hotfix posts, wowhead.com/forever,
+  foreverchanges.pro (data-mined changes), QuestieDB (live quest data),
+  community dumps gBlaku/wow-forever-kb and foreverfraddons/forever-db (not yet
+  wired in), wago.tools.
+
+## Working rules (keep concurrent edits from clobbering each other)
+
+Several agents (Claude threads, Codex) and the owner may touch the same files.
+- Re-read a file right before editing it. Never write a whole file from a copy
+  you read earlier; make targeted edits.
+- The **live PC install is what runs**. Before editing the repo copy, compare
+  with the PC file if you can reach it; if the PC one is newer, start from it.
+  When copying to the PC, check the file's modified time hasn't changed since you read it.
+- One change = one version bump in that addon's `.toc` (`## Version:`), and a
+  README line if behaviour changed.
+- Keep a change small and say which files changed. Don't reformat files.
+- Never commit secrets. Don't print `config.json` or `sync.json` contents.
+- No Lua test harness exists. At least run `luac -p` (Lua 5.1) on changed files
+  if available, and ask the owner to `/reload` and check `/errors` or BugSack.
+
+## Install, reload, release
+
+- Install: copy `addons/AskAH` and `addons/AskQuest` (and `addons/!QuietErrors`
+  if wanted) into `F:\games\World of Warcraft\_forever_\Interface\AddOns\`.
+  Folder must contain the `.toc` directly (`AddOns\AskAH\AskAH.toc`).
+- Lua changes load with `/reload`. **New files or `.toc` changes need a full game restart.**
+- In game: `/askah`, `/askah help`, `/askah feed`, `/askah blizz`, `/aq`, `/errors`.
+- Release zip for another PC: zip the `AskAH` and `AskQuest` folders (with the
+  current `FeedData.lua`/`BlizzData.lua`/`BlizzQuests.lua` from the PC or the
+  `data` branch, and without `config.json`/`sync.json`/logs/state) plus an
+  `INSTALL.txt`. PowerShell: `Compress-Archive -Path AskAH,AskQuest,INSTALL.txt -DestinationPath AskAH-AskQuest-install.zip`.
+  The last packaged zip (AskAH 0.14.0) is stale.
+
+## The owner's character (for guide and advice content)
+
+- **Richard**, Alliance **Protection Warrior**, about level 55+. Spec auto-detects (shield = Prot).
+- Professions: **Alchemy ~290**, planning to drop it for **Leatherworking**
+  (Salt Shaker / Refined Deeprock Salt route), plus **First Aid**.
+- Working on **the Commerce Authority** reputation (Forever faction; Merchant's
+  Favor currency); AskAH's guide tab tracks the fastest route to Honored.
+- Plays the AH for gold (faction AH plus the goblin AHs).

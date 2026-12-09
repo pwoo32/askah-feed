@@ -1,0 +1,2 @@
+-- FeedData.lua
+-- Written by Feed\AskAHFeed.ps1 (hourly AH data from Blizzard). Empty until it has run.
