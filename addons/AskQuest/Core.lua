@@ -519,6 +519,11 @@ local HELP = {
     { "guide on|off", "let \"best for me\" follow the leveling guide" },
     { "offspec auto|arms|prot|fury|off", "dual spec: also check rewards for your other spec" },
   } },
+  { "Alterac Valley", {
+    { "av", "the fastest Stormpike rep plan: route, your job, rewards, time to Exalted" },
+    { "av stats", "your measured rep, honor and XP per match and per hour, and hours left to each standing" },
+    { "av bar on|off", "the in-match timer (says when it's safe to kill Drek'Thar); right-click it for the plan" },
+  } },
 }
 
 local function ShowHelp()
@@ -539,6 +544,10 @@ SlashCmdList.ASKQUEST = function(msg)
   if lower == "help" then ShowHelp() return end
   if lower == "options" or lower == "settings" or lower == "config" then
     if ns.OpenOptions then ns.OpenOptions() end
+    return
+  end
+  if (lower == "av" or lower:match("^av%s")) and ns.AV then
+    ns.AV.Command(strtrim(lower:sub(3)))
     return
   end
   if lower == "guide" then
