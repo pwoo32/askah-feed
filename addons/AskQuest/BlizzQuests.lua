@@ -1,0 +1,2 @@
+-- BlizzQuests.lua
+-- Written by AskAH\Feed\AskStatic.ps1 (Blizzard quest data: gold, XP, reward items). Empty until it has run.

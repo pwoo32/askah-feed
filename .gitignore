@@ -6,3 +6,13 @@ AskAH/Feed/*.lock
 AskAH/*.lua
 AskQuest/BlizzQuests.lua
 mine.lua
+# addon source snapshot: never commit secrets, logs or local state
+addons/**/config.json
+addons/**/sync.json
+addons/**/sync-state.json
+addons/**/*.log
+addons/**/*.lock
+addons/**/state/
+addons/**/static/
+addons/**/probe2/
+addons/**/backup-*/
