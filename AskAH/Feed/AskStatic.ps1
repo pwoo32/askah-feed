@@ -170,6 +170,16 @@ if ($Force -or $state['build'] -ne $build) {
 }
 $changed = $false
 
+# The gear records now include Blizzard's spell descriptions. Rebuild the
+# cached gear data once so the next feed output contains those descriptions.
+if (-not $state['effectText']) {
+  $gearFile = Join-Path $Static 'gear.json'
+  if (Test-Path $gearFile) { Remove-Item $gearFile }
+  $state['effectText'] = 1
+  Save-Cache 'state' $state
+  $changed = $true
+}
+
 $items = Load-Cache 'items'     # id -> "name|quality|ilvl|req|class|subclass|invtype|sell|buy|stack|src"
 $gear = Load-Cache 'gear'       # id -> "armor|dps|speed|min|max|STAT:v,...|setId|classIds|bind"
 $sets = Load-Cache 'sets'       # id -> { n, i, e }
@@ -353,9 +363,14 @@ function Gear-Line($d) {
   $stats = ($st.Keys | ForEach-Object { "${_}:$($st[$_])" }) -join ','
   $classes = (Arr (G $pv 'requirements' 'playable_classes' 'links') | ForEach-Object { G $_ 'id' }) -join ','
   $bind = @{ ON_ACQUIRE = 1; ON_EQUIP = 2; ON_USE = 3; QUEST = 4 }[[string](G $pv 'binding' 'type')]
-  return '{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}' -f (G $pv 'armor' 'value'), (Num (G $pv 'weapon' 'dps' 'value')),
+  $effects = @((Arr (G $pv 'spells')) | ForEach-Object {
+    $desc = [string](G $_ 'description')
+    if ($desc) { [Uri]::EscapeDataString($desc) }
+  }) -join ';'
+  $line = '{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}' -f (G $pv 'armor' 'value'), (Num (G $pv 'weapon' 'dps' 'value')),
     (G $pv 'weapon' 'attack_speed' 'value'), (G $pv 'weapon' 'damage' 'min_value'), (G $pv 'weapon' 'damage' 'max_value'),
     $stats, (G $pv 'set' 'item_set' 'id'), $classes, $bind
+  return ('{0}|{1}' -f $line, $effects)
 }
 # Classic Era items: an empty entry from an earlier run means it was only tried on Forever.
 foreach ($k in @($gear.Keys)) { if ($gear[$k] -eq '' -and $items.ContainsKey($k) -and $items[$k].EndsWith('|c')) { $gear.Remove($k) } }
