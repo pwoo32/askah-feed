@@ -37,12 +37,14 @@ The `addons/` snapshot was taken from the live PC install on 2026-12-09
 `BlizzData.lua` and `BlizzQuests.lua` are committed as empty stubs: the real
 ones are generated and come from the `data` branch.
 
-**Known drift (fix with care):** `addons/AskAH/Feed/AskStatic.ps1` is newer
-than the root `AskAH/Feed/AskStatic.ps1` the cloud feed runs. The newer one adds
-QuestieDB quest IDs (`static/questie-ids.txt`) and item spell descriptions (a
-10th `|`-field in the gear record, read by `addons/AskAH/Blizz.lua` as
-`effects`). Until the root copy is updated, BlizzData.lua from the cloud has no
-effect text. Copying it over changes the live feed, so test a pass first.
+**Keep the two AskStatic.ps1 copies identical.** `addons/AskAH/Feed/AskStatic.ps1`
+(what the PC has) and the root `AskAH/Feed/AskStatic.ps1` (what the cloud feed
+runs) must match. It writes a 10th `|`-field of URL-encoded spell descriptions
+into each gear record (read by `addons/AskAH/Blizz.lua` as `effects`), and
+looks up item sets that gear names but Forever's set index leaves out (e.g.
+Battlegear of Valor, 189), Forever first, then Classic Era. Note that
+`sets = {}` on BlizzData.lua's second line is only the empty table; the sets
+are filled further down the file.
 
 ## Where things live on the owner's PC (Windows)
 
