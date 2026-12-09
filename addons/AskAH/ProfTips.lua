@@ -101,7 +101,20 @@ T.EXTRA = {
     { 205, 235, "Nightscape Pants", 34, { [4304] = 14, [4291] = 4 } },
     { 235, 250, "Wicked Leather Gauntlets", 15, { [8170] = 8, [2325] = 1, [14341] = 1 } },
   },
+  -- Cooking 275-300 (Dec 9): Forever kept Classic skill ranks for these
+  -- (foreverdiff.com). The live client shows Spotted Yellowtail still yellow
+  -- at 281; wow-professions' Forever guide counts ~72 crafts for 225-285 and
+  -- ~69 for 285-300 (green, low odds). Mightfish Steak (Vivianna, Feathermoon)
+  -- skills up better but its fish is ~30x the price. The Iron Oven (Forever
+  -- camping item) needs 300, so it's never a leveling step.
+  Cooking = {
+    { 275, 285, "Spotted Yellowtail", 12, { [4603] = 1 } },
+    { 285, 300, "Spotted Yellowtail", 69, { [4603] = 1 } },
+    { 275, 300, "Mightfish Steak", 30, { [13893] = 1, [2692] = 1, [3713] = 1 } },
+  },
 }
+-- Skill above which guide-site steps are dropped (their counts were off).
+T.UPTO = { Cooking = 275 }
 -- Skill below which a profession uses only the steps above: the guide sites
 -- are cut to start here (their Classic-era brackets were off for Forever).
 T.OWN = { Leatherworking = 250 }
@@ -117,6 +130,8 @@ T.WHERE = {
   ["Major Discolored Healing Potion"] = "Artisan trainer",
   ["Wicked Leather Gauntlets"] = "pattern, Leonard Porter, Chillwind Camp (W. Plaguelands), BoP",
   ["Nightscape Pants"] = "Telonis (Darnassus) or Drakk Stonehand (Aerie Peak)",
+  ["Spotted Yellowtail"] = "Gikkix, Steamwheedle Port (Tanaris)",
+  ["Mightfish Steak"] = "Vivianna, Feathermoon (Feralas), 2g",
 }
 -- Alliance trainers: { cap you're stuck at, "where to train" }
 T.TRAIN = {
@@ -201,6 +216,11 @@ function T.Route(prof, skill, target)
       if site and own and st[1] < own then -- cut the part our own steps cover
         if st[2] <= own then st = nil
         else st = { own, st[2], st[3], st[4] * (st[2] - own) / (st[2] - st[1]), st[5] } end
+      end
+      local upto = site and T.UPTO[prof]
+      if st and upto and st[2] > upto then -- cut the part our own steps cover
+        if st[1] >= upto then st = nil
+        else st = { st[1], upto, st[3], st[4] * (upto - st[1]) / (st[2] - st[1]), st[5] } end
       end
       if st and not block[st[3]] and st[2] > st[1] then
         local c, unp = StepCost(st[5], prices)

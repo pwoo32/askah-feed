@@ -2,7 +2,7 @@
 ## Title: AskAH
 ## Notes: Item tooltips show AH price, vendor-or-auction advice, and whether gear is an upgrade for your spec. /askah for more.
 ## Author: Philip Woo
-## Version: 0.18.12
+## Version: 0.18.14
 ## SavedVariables: AskAHDB
 ## OptionalDeps: Pawn, AskMrRobot, BagBrother, Bagnon
 
