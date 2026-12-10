@@ -2,7 +2,7 @@
 ## Title: AskQuest
 ## Notes: Ask which quest is best, gives the most XP or gold, or is most popular. Rewards, worth-it verdicts, quest chains and map pins. /aq
 ## Author: Philip Woo
-## Version: 0.8.5
+## Version: 0.9.1
 ## SavedVariables: AskQuestDB
 ## OptionalDeps: QuestieDB, AskAH, Questie, TomTom, Pawn, AskMrRobot
 
@@ -17,6 +17,8 @@ Style.lua
 Core.lua
 Reward.lua
 Guide.lua
+AV.lua
+Route.lua
 Chain.lua
 UI.lua
 Hooks.lua

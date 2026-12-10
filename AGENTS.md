@@ -3,11 +3,25 @@
 This repo holds the owner's own World of Warcraft **WoW: Forever** addons
 (AskAH, AskQuest, !QuietErrors) and the GitHub Actions auction-house feed that
 keeps AskAH's prices current. Claude normally works on it; Codex is the backup.
-Read this whole file before changing anything.
+Read this whole file before changing anything. Last updated 2026-12-10
+(AskAH 0.19.2, AskQuest 0.9.1). Start with "Current state and open items".
 
 If you were opened in the PC's `Interface\AddOns` folder instead of the repo:
 the repo is https://github.com/pwoo32/askah-feed, and its `addons/` folder
 mirrors the `AskAH`, `AskQuest` and `!QuietErrors` folders here.
+
+## The owner's preferences (read first)
+
+- **Wrong in-game info is the thing that frustrates the owner most.** Every
+  fact the addons show (quest giver, prerequisite, level, drop source, recipe
+  skill, vendor, price, set bonus) must be checked against **WoW: Forever**
+  data, not Classic Era memory or Classic guides. If you can't verify a fact,
+  mark it unverified in the code (`warn=` in Route.lua, `-- approx` comments)
+  and say so in your reply. Never present a guess as fact.
+- "Do the best thing for the most accurate results": when there's a choice,
+  pick accuracy over speed or convenience, and say what you picked.
+- Replies in plain, short sentences. Lead with the result. Give exact in-game
+  steps (`/reload`, which command to type).
 
 ## Standing rule from the owner
 
@@ -24,7 +38,8 @@ setup from them. Write replies in plain, short sentences.
 | `addons/AskAH/` | AskAH addon source, exactly as installed in `Interface\AddOns\AskAH` |
 | `addons/AskQuest/` | AskQuest addon source |
 | `addons/!QuietErrors/` | Small error-catcher addon (not currently installed; the owner uses BugGrabber + BugSack) |
-| `notes/` | Decisions and logs: `forever-balance-log.md` (hotfix -> stat-weight changes), `deposit-guard.md` (taint lesson) |
+| `notes/` | Decisions and plans: `forever-balance-log.md` (hotfix -> stat-weight changes), `deposit-guard.md` (taint lesson), `prot-bis-plan.md`, `tailoring-to-mooncloth.md`, `av-farm-plan.md` |
+| `tools/road-to-60/` | Python that generates `addons/AskQuest/Route.lua` and the Road to 60 doc from Questie's Forever database (see "Road to 60" below) |
 | `.github/workflows/feed.yml`, `.github/feed-once.sh` | Cloud AH feed (runs every 5 min on Actions) |
 | `AskAH/Feed/AskAHFeed.ps1`, `AskAH/Feed/AskStatic.ps1` | **The copies the cloud feed runs.** Separate from `addons/AskAH/Feed/` |
 | `AskQuest/QuestData.lua` | Copy the feed reads to know which quest IDs to look up |
@@ -32,8 +47,8 @@ setup from them. Write replies in plain, short sentences.
 | `data` branch | Feed output: `FeedData.lua`, `BlizzData.lua`, `BlizzQuests.lua`, `state/`, `static/`, `feed.log`. Replaced each run |
 | `pc` branch | `mine.lua`, uploaded by the PC: house group, realm, the owner's own auction IDs |
 
-The `addons/` snapshot was taken from the live PC install on 2026-12-09
-(AskAH 0.18.12, AskQuest 0.8.5, !QuietErrors 1.0.0). `FeedData.lua`,
+The `addons/` snapshot was taken from the live PC install on 2026-12-10
+20:30 UTC (AskAH 0.19.2, AskQuest 0.9.1, !QuietErrors 1.0.0). `FeedData.lua`,
 `BlizzData.lua` and `BlizzQuests.lua` are committed as empty stubs: the real
 ones are generated and come from the `data` branch.
 
@@ -69,7 +84,10 @@ Load order is the `.toc` order. Key files:
 - `SellAdvice.lua`: AH-or-vendor math (cut, deposit, sell chance, per-AH learned deposit). `Deals.lua`, `Sales.lua`, `Deposits.lua`.
 - `Feed.lua` merges `FeedData.lua` (Blizzard AH snapshots) at login. `Blizz.lua` reads `BlizzData.lua` (items, gear stats, sets, recipes, vendor prices).
 - `Professions.lua`, `ProfTips.lua`, `Guides.lua`: profession routes and "you need this to level X". `Knowledge.lua`: guide tab content (gold routes, leveling, Commerce Authority, talents).
+- `BiS.lua`: Prot Warrior pre-raid BiS list and route for the Guide tab (ticks what you own). Tier 0.5 on Forever: Deliana (Ironforge, 58) trades the 8 Valor pieces for a tank Heroism version.
+- `Shop.lua`: the full profession guide window (`/askah route [profession]`, also `shop`): every step, mats, trainers, recipes, and an AH shopping list that buys from the cheapest listings. Purchases only start from the player's click on Buy (hardware event); confirm is automatic only if the server quote is within 5% of the shown price. Never calls the AH frame's own code.
 - `ItemLevel.lua`, `UI.lua`, `Style.lua`.
+- Sell advice rule (0.18.17+): under a 35% chance to sell per listing at the best AH, vendor it unless one listing beats the vendor by half again (`LONG_SHOT` in SellAdvice.lua). Sell chances are per AH (faction vs neutral differ a lot).
 
 ### AskQuest (`/aq`)
 Ask "best quest here", "most gold in Arathi", etc. and get a ranked chart;
@@ -80,9 +98,25 @@ coordinates. Key files: `Core.lua` (question parsing, ranking), `Reward.lua`
 `QuestData.lua` + `Objectives.lua` (**generated, don't hand-edit**),
 `Live.lua` (reads installed QuestieDB live), `Blizz.lua` (`BlizzQuests.lua`
 from the feed), `Forever.lua` (hand-kept Forever hotfix overrides),
-`Chain.lua`, `Guide.lua` (Prot Warrior route), `Hooks.lua`, `UI.lua`,
+`Chain.lua`, `Guide.lua` (Prot Warrior route), `Route.lua` (Road to 60,
+**generated**, see below), `AV.lua` (`/aq av`: Alterac Valley rep plan and a
+match tracker), `Hooks.lua`, `UI.lua`,
 `Coords.lua`, `Transport.lua`, `TrackerCoords.lua`, `Blocked.lua` (names the
 addon behind "action blocked" errors).
+
+### Road to 60 (`/aq 60`, `/aq next`, `/aqcheck`)
+A 56-60 route for an Alliance Prot Warrior: Hyjal, every dungeon quest,
+keys and attunements (UBRS, Onyxia, Scholomance, Barrow Deeps), Tier 0.5 and
+the raids that opened Dec 9. Steps tick from the completed-quest list.
+`/aqcheck` lists quest givers who didn't offer a quest the route expected
+(recorded in game): **read this list first when the owner says the guide is
+wrong**. `Route.lua` is generated by `tools/road-to-60/` (`route.py` is the
+step data; `fix.py` orders prerequisites; `lua.py` writes the Lua table;
+`md.py` the doc; `audit.py` checks against Questie's blacklist and Forever
+content phases). The scripts read the Questie addon's Forever database files
+from a copy of the PC's `Interface\AddOns\Questie\Database\` (paths at the
+top of `qlib.py`/`audit.py`; point them at your copy). Edit `route.py`, then
+regenerate; don't hand-edit the big table in Route.lua.
 
 ### !QuietErrors (`/errors`)
 Replaces the Lua error handler and keeps errors in a list instead of popping
@@ -140,6 +174,22 @@ Scripts must run in both Windows PowerShell 5.1 (PC) and `pwsh` on Linux (Action
 - **Stat weights follow hotfixes.** When a Forever hotfix touches warrior,
   stats, armor or enemy damage, update `Tooltip.lua` weights and
   `AskQuest/Reward.lua` `Weights`, and log it in `notes/forever-balance-log.md`.
+- **How to verify a fact against Forever (in order):** the owner's own game
+  data (SavedVariables `AskAH.lua`: skills, prices, sales, completed quests);
+  the Questie and QuestieDB addons' Forever database on the PC (quests,
+  givers, prerequisites, coordinates; Questie 1.1.12 as of Dec 9); the
+  ForeverDungeonJournal addon on the PC (dungeon loot, Tier 0.5 chain); the
+  Blizzard API `static-forever` data (via the feed's `data` branch);
+  outof.games/realms/forever and guildorder.com/games/wow_forever (both read
+  the Forever client data; item-set pages work); wowforeverdb, wow-forever.gg.
+  Wowhead, Icy Veins and Mobalytics usually refuse automated reads.
+  Classic Era sources (wowhead classic, classicdb) are only a last resort, and
+  must be labelled as such.
+- Known Forever differences that bit us: Mooncloth needs Tailoring 230 (not
+  250); many quest givers, prerequisites and levels changed (Hyjal chain,
+  Shaw's quest needs "A Shaw Deal" first); Eastern Plaguelands, Stormwind
+  and Redridge maps were redrawn, so Classic coordinates are wrong there;
+  dungeon sets have Forever-only versions (Valor 1682, tank Heroism).
 - Good sources: Blizzard WoW: Forever hotfix posts, wowhead.com/forever,
   foreverchanges.pro (data-mined changes), QuestieDB (live quest data),
   community dumps gBlaku/wow-forever-kb and foreverfraddons/forever-db (not yet
@@ -153,6 +203,9 @@ Several agents (Claude threads, Codex) and the owner may touch the same files.
 - The **live PC install is what runs**. Before editing the repo copy, compare
   with the PC file if you can reach it; if the PC one is newer, start from it.
   When copying to the PC, check the file's modified time hasn't changed since you read it.
+- **Open PRs go stale fast.** Several threads work at once. Before opening a
+  PR, branch from the latest `main` and copy the current PC files in; don't
+  stack PRs on unmerged branches.
 - One change = one version bump in that addon's `.toc` (`## Version:`), and a
   README line if behaviour changed.
 - Keep a change small and say which files changed. Don't reformat files.
@@ -175,9 +228,38 @@ Several agents (Claude threads, Codex) and the owner may touch the same files.
 
 ## The owner's character (for guide and advice content)
 
-- **Richard**, Alliance **Protection Warrior**, about level 55+. Spec auto-detects (shield = Prot).
-- Professions: **Alchemy ~290**, planning to drop it for **Leatherworking**
-  (Salt Shaker / Refined Deeprock Salt route), plus **First Aid**.
-- Working on **the Commerce Authority** reputation (Forever faction; Merchant's
-  Favor currency); AskAH's guide tab tracks the fastest route to Honored.
-- Plays the AH for gold (faction AH plus the goblin AHs).
+- **Richard**, Gnome **Protection Warrior**, Alliance, **level 56** (Dec 10),
+  heading for 60 with the Road to 60 route and the Prot BiS plan (Valor
+  pieces -> Tier 0.5). Spec auto-detects (shield = Prot).
+- Professions: **Alchemy 291**, **Tailoring 232** (levelling to Mooncloth;
+  pattern from Qia, Everlook; ~4-day cooldown; Cenarion Herb Bag needs
+  Friendly with Cenarion Circle), **First Aid**, **Cooking** (route to 300).
+  The earlier Leatherworking plan was dropped. An alt warrior (level 38,
+  Skinning + Mining) also shows up in SavedVariables.
+- Reputation goals: **Stormpike Guard** via Alterac Valley (`/aq av`), the
+  **Commerce Authority** (Forever faction, Merchant's Favor; Guide tab has
+  the route), Cenarion Circle for the herb bag.
+- Plays the AH for gold. Prices are usually checked at the Stormwind
+  (faction) AH; the neutral AHs sell far less of most things.
+
+## Current state and open items (2026-12-10)
+
+- **Installed and in `addons/`:** AskAH 0.19.2 (full profession guide +
+  AH shopping list, BiS list, sell-advice fixes, Tailoring route rebuilt for
+  Forever, built-in bonuses for item sets the API lacks), AskQuest 0.9.1
+  (Road to 60, `/aqcheck`, AV plan and tracker).
+- **Boat and zeppelin timers (not started in code).** Plan: the owner
+  installs *Nauticus Classic Resurrected* (CurseForge); then read its files
+  in the AddOns folder and feed its live arrive/leave times into
+  AskQuest's `Transport.lua` dock markers and banner. Check whether it's
+  installed first. Without it, a home-grown timer only learns from rides.
+- **QuestieDB quest IDs for the feed (PR 1, open).** `AskStatic.ps1` reads
+  `static/questie-ids.txt`, but nothing in `main`'s `feed-once.sh` writes it
+  yet. PR 1 adds that; it needs rebasing onto current `main`.
+- **PC copy of `AskAH\Feed\AskStatic.ps1` is older** than the repo's (the
+  cloud runs the repo copy, so this only matters if the old local feed runs).
+- **Item sets 1789-1793** (Season of Discovery leatherworking sets still in
+  Forever's recipe list) have no bonus data anywhere; left out on purpose.
+- The release zip in the project files (AskAH 0.14.0) is stale.
+- `/aqcheck` entries from play: any listed giver means a Route step is wrong;
+  fix it in `tools/road-to-60/route.py` with a Forever source, regenerate.

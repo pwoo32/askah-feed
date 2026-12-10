@@ -28,6 +28,18 @@ Copy the `AskQuest` folder to `World of Warcraft\_forever_\Interface\AddOns\` an
 ## Chains that lead into a dungeon (new in 0.7.2)
 A quest whose chain eventually leads to a dungeon quest is marked **important**: purple "IMPORTANT - leads to a dungeon quest" verdict and the dungeon quest's name in the reward panel, a purple "!" before its name and "Lead-in" as its type in the chart, an "Important: leads to The Deadmines" tag in chat answers, and it ranks higher for "best" questions. The chain view says "Important: it leads to a dungeon quest". "Dungeon quests" questions include these lead-in quests too. It stops being important once you've done the dungeon quest, or when the dungeon quest is more than 5 levels below you. Chain links come from QuestieDB's Forever data; with Questie installed, breadcrumb quests that point into such a chain count as well.
 
+## Road to 60 (new in 0.9.0)
+`/aq 60` (or `/aq route`) opens a step-by-step plan from 56 to 60 for an Alliance Protection Warrior on WoW: Forever: Mount Hyjal hub by hub, every dungeon quest and chain starter for BRD, LBRS, UBRS, Scholomance, Stratholme and Dire Maul, the Onyxia attunement (Drakefire Amulet), the UBRS Seal of Ascension and the Scholomance Skeleton Key, the Tier 0.5 chain, Alterac Valley, and the raids that opened Dec 9 (Onyxia, Barrow Deeps, Hyjal Summit). Molten Core and Blackwing Lair attunements are listed as optional because those raids are not open.
+- Each step ticks itself from your completed quests; quests show [done], [in log] or [ ], with Forever XP, level and giver coordinates.
+- Click a step or quest to pin it on your map (right-click a quest for its turn-in). Right-click a step to tick it by hand (for steps with no quest, like BiS drops).
+- The header shows XP to 60 and how much quest XP the route still offers. "Next step" jumps to and pins the first open step; `/aq next` does the same in chat.
+- Points no source confirms (Seal of Ascension still needed, Show Me the Money! reward, Watchers standing for the Barrow Deeps brooch) are marked "Not confirmed".
+
+## Alterac Valley farm (new in 0.8.6)
+`/aq av` opens the fastest Stormpike Guard plan for WoW: Forever (after the Nov 25 AV changes): route, the Prot Warrior's job, rewards in order, and time to Exalted.
+Inside Alterac Valley a small timer shows how long the gates have been open and says when it's safe to kill Drek'Thar (after 21:00, so the 20-minute long-match bonus pays and his buff is gone). It also counts this match's rep, honor and XP. Drag it to move; right-click it for the plan; `/aq av bar off` hides it.
+After each match AskQuest prints what you earned. `/aq av stats` shows averages, rep per hour counting queue time, and hours left to Honored, Revered and Exalted. These are your own measured Forever numbers, since Blizzard doesn't publish them.
+
 ## Staying current with WoW: Forever (new in 0.7.5)
 - **New quests appear on their own.** With the **QuestieDB** addon installed (CurseForge/WowUp, it updates several times a week from millions of Forever player traces), AskQuest reads it at login: quests added to Forever since AskQuest's list was built show up with giver, turn-in, zone, levels and real XP, and quest levels follow QuestieDB's latest fixes. Keep QuestieDB updated and AskQuest stays current without a new AskQuest version.
 - **Gold, XP and reward items** come from Blizzard's own Forever data, refreshed by the cloud feed every day (Blizzard hotfixes rewards without a new game build, like the Nov 10 change that added gold to most quests level 48+). The feed now also looks up every quest QuestieDB knows, not only AskQuest's list.
