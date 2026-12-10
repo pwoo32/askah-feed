@@ -124,19 +124,26 @@ T.EXTRA = {
   -- steps after them count that cloth. Sell the Hoods and Runecloth Belts,
   -- vendor the rest.
   Tailoring = {
-    { 1, 38, "Bolt of Linen Cloth", 42, { [2589] = 2 } },
-    { 38, 50, "Brown Linen Vest", 13, { [2589] = 2, [2320] = 1 } },
-    { 50, 72, "Linen Belt", 34, { [2589] = 2, [2320] = 1 } },
-    { 72, 82, "Reinforced Linen Cape", 20, { [2589] = 4, [2320] = 3 } },
-    { 82, 100, "Simple Kilt", 35, { [2589] = 8, [2321] = 1 } },
-    { 100, 120, "Bolt of Silk Cloth", 40, {}, "40 bolts for the next steps (their Silk Cloth)" },
-    { 120, 134, "Azure Silk Hood", 15, { [4306] = 8, [6260] = 2, [2321] = 1 } },
-    { 134, 150, "Small Silk Pack", 17, { [4306] = 12, [4234] = 2, [2321] = 3 } },
-    { 150, 174, "Crimson Silk Vest", 25, { [4306] = 16, [2604] = 2, [2321] = 2 } },
-    { 174, 191, "Crimson Silk Pantaloons", 22, { [4306] = 16, [2604] = 2, [4291] = 2 } },
-    { 191, 205, "Black Mageweave Leggings", 26, { [4338] = 10, [4291] = 3 } },
-    { 205, 215, "Bolt of Runecloth", 17, {}, "17 bolts for the Runecloth Belts (their Runecloth)" },
-    { 215, 230, "Runecloth Belt", 16, { [14047] = 15, [14341] = 1 } },
+    -- Rebuilt Dec 10 after the Reinforced Linen Cape step stalled in game: on
+    -- Forever it's yellow at 60 / grey at 95 (bindonforever), so at 72-82 it's
+    -- green and skills up slowly. Every step now stays orange or yellow, and
+    -- each one is a step at least one Forever guide uses at that skill
+    -- (kami-labs Nov 10 data check, Wowhead, wow-professions, Warcraft
+    -- Tavern). Counts use (grey - skill) / (grey - yellow) with bindonforever /
+    -- metabot colors; they match kami-labs' counts (Linen Belt 61, Woolen
+    -- Cape 36). Mats are raw cloth; bolt-only steps list nothing (the next
+    -- steps count that cloth) and the in-game text names the bolts.
+    { 1, 26, "Bolt of Linen Cloth", 25, {}, "sew 25 Bolts of Linen Cloth (50 Linen); keep them for the Linen Belts" },
+    { 26, 73, "Linen Belt", 61, { [2589] = 2, [2320] = 1 } },
+    { 73, 100, "Woolen Cape", 36, { [2592] = 3, [2321] = 1 } },
+    { 100, 120, "Bolt of Silk Cloth", 40, {}, "sew 40 Bolts of Silk Cloth (160 Silk); keep them for the next steps" },
+    { 120, 135, "Azure Silk Hood", 16, { [4306] = 8, [6260] = 2, [2321] = 1 } },
+    { 135, 150, "Small Silk Pack", 16, { [4306] = 12, [4234] = 2, [2321] = 3 } },
+    { 150, 170, "Crimson Silk Vest", 20, { [4306] = 16, [2604] = 2, [2321] = 2 } },
+    { 170, 185, "Crimson Silk Pantaloons", 16, { [4306] = 16, [2604] = 2, [4291] = 2 } },
+    { 185, 205, "Black Mageweave Leggings", 32, { [4338] = 10, [4291] = 3 } },
+    { 205, 214, "Bolt of Runecloth", 11, {}, "sew 11 Bolts of Runecloth (55 Runecloth); keep them for the Belts" },
+    { 214, 230, "Runecloth Belt", 17, { [14047] = 15, [14341] = 1 } },
   },
 }
 -- Skill above which guide-site steps are dropped (their counts were off).
@@ -293,10 +300,24 @@ function T.Route(prof, skill, target)
   return out, total, unpriced
 end
 
+-- Raw cloth listed by a step that sews bolts: say the bolts, and the cloth
+-- that makes them (Dec 10: "Reinforced Linen Cape: 80 Linen Cloth" read as
+-- cloth, but the recipe takes 40 Bolts of Linen Cloth).
+local CLOTH_BOLT = { [2589] = { 2996, 2 }, [2592] = { 2997, 3 }, [4306] = { 4305, 4 }, [4338] = { 4339, 5 }, [14047] = { 14048, 5 } }
 local function MatsText(seg, max)
   local parts = {}
-  for id, per in pairs(seg.mats) do parts[#parts + 1] = { n = ItemName(id), q = math.ceil(per * seg.crafts) } end
-  table.sort(parts, function(a, b) return a.q > b.q end)
+  local boltStep = seg.rec and seg.rec:find("^Bolt of")
+  for id, per in pairs(seg.mats) do
+    local q = math.ceil(per * seg.crafts)
+    local b = not boltStep and CLOTH_BOLT[id]
+    if b then
+      local nb = math.ceil(q / b[2])
+      parts[#parts + 1] = { n = ItemName(b[1]) .. " (sew from " .. nb * b[2] .. " " .. ItemName(id) .. ")", q = nb, k = nb * b[2] }
+    else
+      parts[#parts + 1] = { n = ItemName(id), q = q, k = q }
+    end
+  end
+  table.sort(parts, function(a, b) return a.k > b.k end)
   local t = {}
   for i = 1, math.min(#parts, max or 4) do t[#t + 1] = parts[i].q .. " " .. parts[i].n end
   return table.concat(t, ", ")
@@ -417,7 +438,7 @@ local function NextLines(prof, skill, target, lines)
     local learn = ""
     if KnownRecipe(prof, s1.rec) == false and T.WHERE[s1.rec] then learn = GR .. " (learn: " .. T.WHERE[s1.rec] .. ")" .. R0 end
     lines[#lines + 1] = ("%sNext|r %d-%d %s x%d · %s%s"):format(G, s1.from, s1.to, s1.rec, s1.crafts, Short(s1.cost), learn)
-    lines[#lines + 1] = GR .. "   " .. (s1.note or ("buy " .. MatsText(s1))) .. R0
+    lines[#lines + 1] = GR .. "   " .. (s1.note or ("needs " .. MatsText(s1))) .. R0
     local s2 = route[2]
     local tail = ("to %d ~%s%s"):format(target, Short(total), unp and "+" or "")
     if s2 then
