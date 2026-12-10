@@ -174,7 +174,7 @@ T.WHERE = {
 T.TRAIN = {
   Alchemy = { { 75, "Journeyman: any city trainer" }, { 150, "Expert: Ainethil, Darnassus" },
     { 225, "Artisan: Kylanna Windwhisper, Feathermoon (Feralas)" } },
-  Tailoring = { { 75, "Journeyman: any city trainer" }, { 150, "Expert: Georgio Bolero, Stormwind Mage Quarter" },
+  Tailoring = { { 75, "Journeyman: Sellandus (Stormwind Mage Quarter) or Jormund Stonebrow (Ironforge, Stonebrow's Clothier)" }, { 150, "Expert: Georgio Bolero, Stormwind Mage Quarter" },
     { 225, "Artisan: Timothy Worthington, Theramore" } },
   Leatherworking = { { 75, "Journeyman: any city trainer" }, { 150, "Expert: Telonis, Darnassus (Craftsmen's Terrace)" },
     { 225, "Artisan: Drakk Stonehand, Aerie Peak (Hinterlands), level 35" } },
@@ -191,7 +191,7 @@ T.COOLDOWNS = {
   { prof = "Alchemy", short = "Legionite", recipe = "Transmute: Legionite", skill = 275, out = 251290,
     hours = 47, where = "Forever recipe" },
   { prof = "Tailoring", short = "Mooncloth", recipe = "Mooncloth", skill = 230, out = 14342,
-    mats = { [14256] = 2 }, hours = 95, where = "Qia, Everlook (2g, BoP); make at a moonwell (Stormwind Park 35.5, 65.7)" },
+    mats = { [14256] = 2 }, hours = 95, where = "Qia, Everlook (2g, BoP); make at a moonwell (Stormwind Park, by the druid trainers)" },
   { prof = "Leatherworking", short = "Salt", recipe = "Refined Deeprock Salt", skill = 250, out = 15409,
     mats = { [8150] = 1 }, hours = 71, where = "Salt Shaker (AH, ~2.5g, made by engineers); sell the Salt, or at 225 learn Cured Rugged Hide (Drakk Stonehand): 1 Rugged Hide + 1 Salt = 2 hides at a Tanning Rack" },
 }
