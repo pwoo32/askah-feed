@@ -139,7 +139,7 @@ T.EXTRA = {
     -- and the Capes need the bolts anyway, so sew them first for free points.
     { 73, 83, "Bolt of Woolen Cloth", 24, {}, "sew 28 Bolts of Woolen Cloth (84 Wool): about 24 take you to 83, keep all of them for the 26 Capes" },
     { 83, 100, "Woolen Cape", 26, { [2592] = 3, [2321] = 1 } },
-    { 100, 120, "Bolt of Silk Cloth", 40, {}, "sew 40 Bolts of Silk Cloth (160 Silk) to reach 120; the Hoods use 32. Before each later step, sew what it needs: Packs 48, Vests 80, Pantaloons 64" },
+    { 100, 120, "Bolt of Silk Cloth", 40, {}, "sew 224 Bolts of Silk Cloth (896 Silk): the first 40 take you to 120, the rest are for the next 4 steps (Hoods 32, Packs 48, Vests 80, Pantaloons 64)" },
     { 120, 135, "Azure Silk Hood", 16, { [4306] = 8, [6260] = 2, [2321] = 1 } },
     { 135, 150, "Small Silk Pack", 16, { [4306] = 12, [4234] = 2, [2321] = 3 } },
     { 150, 170, "Crimson Silk Vest", 20, { [4306] = 16, [2604] = 2, [2321] = 2 } },
