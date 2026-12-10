@@ -126,8 +126,10 @@ end
 local PRIOR, FAIL_W = 4, 1.5
 local function YourChance(p0, h, o, samePrice, extra)
   extra = extra or 0
-  local a = h.sold + 0.5 * o.sold
-  local b = FAIL_W * (h.unsold + 0.5 * o.unsold + extra + (samePrice and h.unsold > 0 and 1 or 0))
+  -- only this AH's record: the two markets differ too much (faction posts
+  -- sold 82%, neutral 47%), so one AH's expiries said little about the other
+  local a = h.sold
+  local b = FAIL_W * (h.unsold + extra + (samePrice and h.unsold > 0 and 1 or 0))
   if a + b <= 0 then return p0 end
   local p = (p0 * PRIOR + a) / (PRIOR + a + b)
   local streak = (h.streak or 0) + extra
@@ -377,7 +379,7 @@ local function Lg(p) p = math.max(0.01, math.min(0.99, p)); return math.log(p / 
 local function ULg(x) return 1 / (1 + math.exp(-x)) end
 
 local Platt -- fitted below, from your settled posts
-local function Cal(p) local c = Platt(); return ULg(c.a + c.b * Lg(p)) end
+local function Cal(p, w) local c = Platt(w); return ULg(c.a + c.b * Lg(p)) end
 
 local gStats, gStatsT = nil, 0
 local function GroupStats()
@@ -398,7 +400,7 @@ local function GroupStats()
     if pr.p and pr.id and (pr.v or 1) >= 2 then
       local w = (pr.ah == "neutral") and "neutral" or "faction"
       local x, a = G(w .. ":" .. Group(pr.id)), G(w)
-      local cp = Cal(pr.p)
+      local cp = Cal(pr.p, w)
       x.n, x.sumP, a.n, a.sumP = x.n + 1, x.sumP + cp, a.n + 1, a.sumP + cp
     end
   end
@@ -640,7 +642,7 @@ local function Resolved()
       if not used[o] and o.t >= pr.t - 300 and o.t <= pr.t + 3 * 86400 then
         used[o] = true
         pr.y = o.y
-        res[#res + 1] = { p = pr.p, pm = pr.pm, pt = pr.pt, y = o.y, v = pr.v }
+        res[#res + 1] = { p = pr.p, pm = pr.pm, pt = pr.pt, y = o.y, v = pr.v, ah = pr.ah }
         break
       end
     end
@@ -653,12 +655,16 @@ end
 -- the model too sure of itself across the board (said 96%: 85% sold; said
 -- 77%: 45% sold), which a flat correction can't fix. Pulled toward "no
 -- change" (a = 0, b = 1) while there are few posts.
-local platt, plattT = nil, 0
-Platt = function()
-  if platt and time() - plattT < 600 then return platt end
+-- Fitted per AH (Dec 10): the same chance meant 85% sold at the faction AH
+-- but under 50% at the neutral one, where cancelled reposts look like sales
+-- to the feed. One shared fit made neutral look as safe as faction.
+local platt, plattT = {}, {}
+Platt = function(w)
+  w = (w == "neutral") and "neutral" or "faction"
+  if platt[w] and time() - (plattT[w] or 0) < 600 then return platt[w] end
   local xs, ys = {}, {}
   for _, r in ipairs(Resolved()) do
-    if r.p and (r.v or 1) >= 2 then xs[#xs + 1] = Lg(r.p); ys[#ys + 1] = r.y end
+    if r.p and (r.v or 1) >= 2 and ((r.ah == "neutral") and "neutral" or "faction") == w then xs[#xs + 1] = Lg(r.p); ys[#ys + 1] = r.y end
   end
   local a, b = 0, 1
   if #xs >= 20 then
@@ -679,10 +685,30 @@ Platt = function()
     end
     b = math.max(0.2, math.min(1.5, b))
   end
-  platt, plattT = { a = a, b = b, n = #xs }, time()
-  return platt
+  platt[w], plattT[w] = { a = a, b = b, n = #xs }, time()
+  return platt[w]
 end
-S.Platt = function() return Platt() end
+S.Platt = function(w) return Platt(w) end
+
+-- An AH where even the posts AskAH rated 70%+ mostly didn't sell: no market
+-- chance there goes above what those posts really did (+5 points). Your own
+-- record with the item (YourChance) can still lift it. Dec 10: neutral posts
+-- rated 70%+ sold 58 of 108.
+local ceil, ceilT = {}, {}
+function S.Ceiling(w)
+  w = (w == "neutral") and "neutral" or "faction"
+  if ceilT[w] and time() - ceilT[w] < 600 then return ceil[w] end
+  local n, sold = 0, 0
+  for _, r in ipairs(Resolved()) do
+    if r.p and r.p >= 0.7 and (r.v or 1) >= 2 and ((r.ah == "neutral") and "neutral" or "faction") == w then
+      n, sold = n + 1, sold + r.y
+    end
+  end
+  local c = n >= 20 and ((sold + 1) / (n + 2) + 0.05) or nil
+  if c and c >= 0.8 then c = nil end
+  ceil[w], ceilT[w] = c, time()
+  return c
+end
 
 local calYou, calYouT = nil, 0
 local function YourCalibration()
@@ -970,7 +996,9 @@ function S.Advise(itemID, count, raw, at)
       -- corrected by how your own listings of this kind (gear / trade
       -- goods) really did at this AH against what was predicted for them
       local gShift, gRec = S.GroupShift(w, itemID)
-      if not raw then p = math.max(0.02, math.min(0.98, ULg(Lg(Cal(p)) + gShift))) end
+      if not raw then p = math.max(0.02, math.min(0.98, ULg(Lg(Cal(p, w)) + gShift))) end
+      local cap = not raw and S.Ceiling(w)
+      if cap and p > cap then p = cap end
       -- 3. then your own record with it, which outweighs the market: you've
       -- had it expire here at this price or less, so listing at the same
       -- price again counts as one more "didn't sell"
@@ -1033,7 +1061,21 @@ function S.Advise(itemID, count, raw, at)
   -- margin for repeat failures taken off here)
   if out.bestWhere ~= "vendor" and vendor > 0 and out.best < vendor * 1.1 + 20 then
     out.closeCall = true
-    out.bestWhere, out.best = "vendor", vendor
+    out.bestWhere, out.best, out.surer = "vendor", vendor, nil
+  end
+  -- long shot (Dec 10: "neutral only has 25% chance to sell, should be
+  -- vendored"): under a 35% chance per listing, the relist-3-times value
+  -- hides two or three trips and deposits at risk. List only if ONE listing
+  -- (sold, or vendored after it expires) beats the vendor by half again.
+  local LONG_SHOT = 0.35
+  local bx = out.ah[out.bestWhere or ""]
+  if bx and vendor > 0 and bx.chance < LONG_SHOT then
+    local c = bx.chance
+    local one = c * bx.net - (1 - c) * bx.deposit + (1 - c) * vendor
+    if one < vendor * 1.5 + 20 then
+      out.longShot = { where = out.bestWhere, chance = c }
+      out.bestWhere, out.best, out.surer = "vendor", vendor, nil
+    end
   end
   if out.bestWhere and out.ah[out.bestWhere] then out.best = out.ah[out.bestWhere].value end
   -- why not the AH, in words, when your own listings of it keep expiring
@@ -1072,6 +1114,9 @@ function S.Advise(itemID, count, raw, at)
     if not out.short and x and x.blocked then
       out.short = Rec(w, x) .. ((x.streak or 0) >= 3 and (" (last %d in a row)"):format(x.streak) or (x.moneyLoser and " (net loss)" or ""))
     end
+  end
+  if not out.short and out.longShot then
+    out.short = ("%s AH: only ~%d%% per listing, vendor is surer"):format(out.longShot.where, math.floor(out.longShot.chance * 100 + 0.5))
   end
   if not out.short and out.bestWhere == "vendor" then
     local worst
