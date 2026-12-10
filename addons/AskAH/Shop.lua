@@ -1,5 +1,8 @@
 -- Shop.lua
--- The full profession guide and the AH shopping list.
+-- The Full guide window: every guide in one place, picked from a list on the
+-- left (every profession with a guide, the Guide tab's topics shown whole,
+-- and AskQuest's Road to 60 and Alterac Valley, which open in AskQuest),
+-- plus the AH shopping list for profession routes.
 --   * One window per profession route (the one the Guide tab's card shows):
 --     every step with its mats and cost, where to train, recipes to learn,
 --     the cooldown it leads to, and the complete shopping list (need, have,
@@ -109,7 +112,8 @@ local function HasGuide(name)
   return (ns.Guides and ns.Guides[name]) or (T().EXTRA and T().EXTRA[name])
 end
 
--- Professions with a route left: yours below their goal, then planned ones.
+-- Every profession with a guide: yours below their goal first, then planned
+-- ones, then the rest (from skill 1), so any guide can be opened.
 function S.Profs()
   local t = T()
   local c = Char()
@@ -121,17 +125,73 @@ function S.Profs()
       out[#out + 1] = { name = name, skill = math.max(skill, 1), max = p.max, goal = goal }
     end
   end
+  local seen = {}
+  for _, p in ipairs(out) do seen[p.name] = true; p.mine = true end
   for name in pairs(c.plan or {}) do
-    if not have[name] and HasGuide(name) then
+    if not seen[name] and not have[name] and HasGuide(name) then
+      seen[name] = true
       out[#out + 1] = { name = name, skill = 1, goal = t.OWN[name] or 300, planned = true }
     end
   end
+  local names = {}
+  for name in pairs(ns.Guides or {}) do names[name] = true end
+  for name in pairs(t.EXTRA or {}) do names[name] = true end
+  for name in pairs(names) do
+    if not seen[name] then
+      local p = have[name]
+      local skill = p and p.skill or 1
+      out[#out + 1] = { name = name, skill = math.max(skill, 1), max = p and p.max, goal = 300, other = true,
+                        maxed = p ~= nil and skill >= 300 }
+    end
+  end
+  local function rank(p) return p.mine and 0 or (p.planned and 1 or 2) end
   table.sort(out, function(a, b)
-    local pa, pb = a.planned and 1 or 0, b.planned and 1 or 0
-    if pa ~= pb then return pa > pb end
+    if rank(a) ~= rank(b) then return rank(a) < rank(b) end
     return a.name < b.name
   end)
   return out
+end
+
+-- Guides from the Guide tab (Gold, Prot BiS, Commerce Authority, leveling,
+-- class), each shown whole: the parts the tab hides until you search too.
+local function Topics()
+  local ok, entries = pcall(function() return ns.Routes.Entries() end)
+  local order, by = {}, {}
+  if not ok or type(entries) ~= "table" then return order, by end
+  for _, e in ipairs(entries) do
+    if e.topic ~= "Professions" then
+      if not by[e.topic] then by[e.topic] = {}; order[#order + 1] = e.topic end
+      local l = by[e.topic]
+      l[#l + 1] = e
+    end
+  end
+  return order, by
+end
+
+-- AskQuest's guides open in AskQuest's own windows (they tick themselves).
+local AQ = {
+  { key = "60", label = "Road to 60", what = "Step-by-step 56-60: Mount Hyjal, every dungeon quest, Onyxia/UBRS/Scholomance keys, Tier 0.5, raids. Ticks itself from your quest log." },
+  { key = "av", label = "Alterac Valley", what = "Fastest Stormpike rep plan: route, your job in the match, rewards, time to Exalted, and the match tracker." },
+}
+
+-- Everything the picker lists: { key, label, kind, group, data }
+function S.Guides()
+  local list = {}
+  for _, p in ipairs(S.Profs()) do
+    local tag = p.mine and (" " .. p.skill) or (p.planned and " (plan)" or "")
+    list[#list + 1] = { key = "prof:" .. p.name, label = p.name .. tag, kind = "prof", group = "Professions", data = p,
+                        dim = p.other }
+  end
+  local order, by = Topics()
+  for _, topic in ipairs(order) do
+    list[#list + 1] = { key = "topic:" .. topic, label = topic, kind = "topic", group = "Guides", data = by[topic] }
+  end
+  if SlashCmdList and SlashCmdList.ASKQUEST then
+    for _, a in ipairs(AQ) do
+      list[#list + 1] = { key = "aq:" .. a.key, label = a.label, kind = "aq", group = "AskQuest", data = a }
+    end
+  end
+  return list
 end
 
 -- Everything the window shows for one profession.
@@ -169,8 +229,8 @@ local function GuideLines(d)
   local t, pr = T(), d.pr
   local lines = {}
   local function add(s) lines[#lines + 1] = s end
-  if pr.planned then
-    add(GOLD .. "Learn " .. pr.name .. "|r at any city trainer (Apprentice). " .. MUTED .. "Planned with /askah plan." .. R0)
+  if pr.planned or (pr.other and not pr.max) then
+    add(GOLD .. "Learn " .. pr.name .. "|r at any city trainer (Apprentice). " .. MUTED .. (pr.planned and "Planned with /askah plan." or "You don't have it.") .. R0)
   end
   local trained = {}
   local function trainBefore(to)
@@ -210,13 +270,14 @@ end
 -------------------------------------------------------------------------------
 -- Window
 -------------------------------------------------------------------------------
-local win, scroll, child, profBar, bar, copyBox
+local win, scroll, child, side, bar, copyBox
 local pools, used = { head = {}, text = {}, item = {} }, {}
-local profButtons = {}
+local sideRows = {}
 local current      -- the Build() result on screen
 local COLW = { 44, 52, 44, 62, 66 } -- Need, Have, Buy, Each, Total
 local ICON = 18
-local W, H = 620, 580
+local W, H = 780, 600
+local SIDE = 150
 
 -- buying state
 local sel          -- item ID being bought
@@ -329,53 +390,119 @@ local function Place(f, y, h, w)
 end
 
 local function Selected()
-  local list = S.Profs()
-  local want = AskAHDB.shopProf
-  for _, p in ipairs(list) do if p.name == want then return p, list end end
+  local list = S.Guides()
+  local want = AskAHDB.shopGuide or (AskAHDB.shopProf and ("prof:" .. AskAHDB.shopProf))
+  for _, g in ipairs(list) do if g.key == want then return g, list end end
+  for _, g in ipairs(list) do if g.kind == "prof" and not g.dim then return g, list end end
   return list[1], list
 end
 
-local function PaintProfButtons(list, pr)
-  for _, b in ipairs(profButtons) do b:Hide() end
-  local prev
-  for i, p in ipairs(list) do
-    local b = profButtons[i]
+local function OpenAQ(g)
+  if SlashCmdList and SlashCmdList.ASKQUEST then
+    local ok, err = pcall(SlashCmdList.ASKQUEST, g.data.key)
+    if not ok then ns.Print("AskQuest couldn't open it: " .. tostring(err)) end
+  end
+end
+
+local function PaintSide(list, cur)
+  for _, r in ipairs(sideRows) do r:Hide() end
+  local y, i, lastGroup = 0, 0, nil
+  local function row()
+    i = i + 1
+    local b = sideRows[i]
     if not b then
-      b = CreateFrame("Button", nil, profBar, "UIPanelButtonTemplate")
-      b:SetHeight(22)
+      b = CreateFrame("Button", nil, side)
+      b:SetHeight(18)
+      b.sel = Tex(b, "BACKGROUND", 0.2, 0.8, 1, 0.20); b.sel:SetAllPoints(); b.sel:Hide()
+      b.text = Font(b, "GameFontHighlightSmall")
+      b.text:SetPoint("LEFT", 8, 0); b.text:SetPoint("RIGHT", -4, 0)
+      b.text:SetWordWrap(false)
+      b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
       b:SetScript("OnClick", function(self)
-        AskAHDB.shopProf = self.prof
+        if not self.g then return end
+        AskAHDB.shopGuide = self.g.key
+        if self.g.kind == "prof" then AskAHDB.shopProf = self.g.data.name end
         sel, res, pending, wantSearch = nil, nil, nil, nil
+        if self.g.kind == "aq" then OpenAQ(self.g) end
         Refresh()
       end)
-      profButtons[i] = b
+      sideRows[i] = b
     end
-    b.prof = p.name
-    b:SetText(p.name .. (p.planned and " (plan)" or ""))
-    b:SetWidth(math.max(80, (b:GetFontString() and b:GetFontString():GetStringWidth() or 60) + 24))
     b:ClearAllPoints()
-    if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("LEFT", profBar, "LEFT", 0, 0) end
-    if pr and p.name == pr.name then b:LockHighlight() else b:UnlockHighlight() end
+    b:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -y)
+    b:SetPoint("RIGHT", side, "RIGHT", 0, 0)
     b:Show()
-    prev = b
+    y = y + 18
+    return b
   end
+  for _, g in ipairs(list) do
+    if g.group ~= lastGroup then
+      if lastGroup then y = y + 6 end
+      local h = row()
+      h.g = nil
+      h:EnableMouse(false)
+      h.sel:Hide()
+      h.text:SetText("|cff33ccff" .. g.group .. "|r")
+      lastGroup = g.group
+    end
+    local b = row()
+    b.g = g
+    b:EnableMouse(true)
+    b.text:SetText("  " .. (g.dim and "|cffa0a0a0" or "|cffe4e4e4") .. g.label .. "|r")
+    if cur and g.key == cur.key then b.sel:Show() else b.sel:Hide() end
+  end
+  side:SetHeight(math.max(y, 10))
+end
+
+-- A Guide-tab topic or an AskQuest guide, as text.
+local function TextGuide(g, w)
+  local y = 4
+  local h = Take("head")
+  h.label:SetText(g.label)
+  for i = 1, 5 do h.cols[i]:SetText("") end
+  Place(h, y, 22, w); y = y + 26
+  local out = {}
+  if g.kind == "topic" then
+    for _, e in ipairs(g.data or {}) do
+      out[#out + 1] = GOLD .. e.q .. R0
+      out[#out + 1] = e.a
+      out[#out + 1] = ""
+    end
+  else
+    out[#out + 1] = g.data.what
+    out[#out + 1] = ""
+    out[#out + 1] = MUTED .. "It opens in AskQuest's own window, where the steps tick themselves. Click it in the list again (or type /aq " ..
+      g.data.key .. ") to bring that window back." .. R0
+  end
+  local f = Take("text")
+  f.text:SetWidth(w - 16)
+  f.text:SetText(table.concat(out, "\n"))
+  local th = math.ceil(f.text:GetStringHeight()) + 6
+  Place(f, y, th, w)
+  return y + th + 12
 end
 
 Refresh = function()
   if not win or not win:IsShown() then return end
-  local pr, list = Selected()
-  PaintProfButtons(list, pr)
+  local g, list = Selected()
+  PaintSide(list, g)
   for kind, p in pairs(pools) do for _, f in ipairs(p) do f:Hide() end; used[kind] = 0 end
   local w = math.max(300, (scroll:GetWidth() or (W - 40)))
   child:SetWidth(w)
   local y = 4
   wipe(waiting)
+  if g and g.kind ~= "prof" then
+    current = nil
+    child:SetHeight(TextGuide(g, w))
+    UpdateBar()
+    return
+  end
+  local pr = g and g.data
   if not pr then
     current = nil
     local f = Take("text")
     f.text:SetWidth(w - 16)
-    f.text:SetText("No profession route left to show. Your professions are maxed, or none of them has a guide.\n\n" ..
-      MUTED .. "Plan one with /askah plan tailoring and it shows up here." .. R0)
+    f.text:SetText("No guides loaded. Try /reload.")
     Place(f, y, f.text:GetStringHeight() + 8, w)
     child:SetHeight(y + 60)
     UpdateBar()
@@ -781,12 +908,12 @@ end
 -------------------------------------------------------------------------------
 local function Create()
   win = CreateFrame("Frame", "AskAHShopWindow", UIParent, ST.Template and ST.Template() or nil)
-  local size = AskAHDB.shopSize
+  local size = AskAHDB.shopSize2
   win:SetSize(size and size[1] or W, size and size[2] or H)
   win:SetMovable(true)
   win:SetResizable(true)
-  if win.SetResizeBounds then win:SetResizeBounds(480, 360, 1000, 1200)
-  elseif win.SetMinResize then win:SetMinResize(480, 360) end
+  if win.SetResizeBounds then win:SetResizeBounds(620, 360, 1200, 1200)
+  elseif win.SetMinResize then win:SetMinResize(620, 360) end
   win:EnableMouse(true)
   win:RegisterForDrag("LeftButton")
   win:SetScript("OnDragStart", win.StartMoving)
@@ -802,16 +929,22 @@ local function Create()
   scan:SetText("Scan AH")
   scan:SetScript("OnClick", function() ns.Data.Scan() end)
 
-  profBar = CreateFrame("Frame", nil, win)
-  profBar:SetPoint("TOPLEFT", 12, -40)
-  profBar:SetPoint("TOPRIGHT", -12, -40)
-  profBar:SetHeight(22)
+  -- guide picker down the left side
+  local sideScroll = CreateFrame("ScrollFrame", "AskAHShopSide", win, "UIPanelScrollFrameTemplate")
+  sideScroll:SetPoint("TOPLEFT", 6, -40)
+  sideScroll:SetPoint("BOTTOMLEFT", 6, 74)
+  sideScroll:SetWidth(SIDE - 22)
+  side = CreateFrame("Frame", nil, sideScroll)
+  side:SetSize(SIDE - 22, 10)
+  sideScroll:SetScrollChild(side)
+  local sdiv = Tex(win, "BORDER", 1, 1, 1, 0.15)
+  sdiv:SetPoint("TOPLEFT", SIDE + 4, -36); sdiv:SetPoint("BOTTOMLEFT", SIDE + 4, 70); sdiv:SetWidth(1)
 
   scroll = CreateFrame("ScrollFrame", "AskAHShopScroll", win, "UIPanelScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", 6, -68)
+  scroll:SetPoint("TOPLEFT", SIDE + 10, -40)
   scroll:SetPoint("BOTTOMRIGHT", -28, 74)
   child = CreateFrame("Frame", nil, scroll)
-  child:SetSize(W - 40, 1)
+  child:SetSize(W - SIDE - 40, 1)
   scroll:SetScrollChild(child)
 
   -- footer when the AH is closed
@@ -857,7 +990,7 @@ local function Create()
   grip:SetScript("OnMouseDown", function() win:StartSizing("BOTTOMRIGHT") end)
   grip:SetScript("OnMouseUp", function()
     win:StopMovingOrSizing()
-    AskAHDB.shopSize = { math.floor(win:GetWidth()), math.floor(win:GetHeight()) }
+    AskAHDB.shopSize2 = { math.floor(win:GetWidth()), math.floor(win:GetHeight()) }
     Refresh()
   end)
   tinsert(UISpecialFrames, "AskAHShopWindow")
@@ -866,8 +999,13 @@ end
 function S.Show(prof)
   if not win then Create() end
   if prof and prof ~= "" then
-    for _, p in ipairs(S.Profs()) do
-      if p.name:lower():find(prof:lower(), 1, true) == 1 then AskAHDB.shopProf = p.name end
+    for _, g in ipairs(S.Guides()) do
+      local name = g.kind == "prof" and g.data.name or g.label
+      if name:lower():find(prof:lower(), 1, true) == 1 then
+        AskAHDB.shopGuide = g.key
+        if g.kind == "prof" then AskAHDB.shopProf = g.data.name end
+        break
+      end
     end
   end
   local ah = (AuctionHouseFrame and AuctionHouseFrame:IsShown() and AuctionHouseFrame)
