@@ -536,6 +536,15 @@ local function SeedPlan()
   end
 end
 
+-- Seed at login too, so tooltips and the plan are right without opening the Guide tab.
+do
+  local ev = CreateFrame and CreateFrame("Frame")
+  if ev then
+    ev:RegisterEvent("PLAYER_LOGIN")
+    ev:SetScript("OnEvent", function() pcall(SeedPlan) end)
+  end
+end
+
 -- Adds the Professions block to the Guide tab (Knowledge.lua's Add).
 function T.AddEntries(Add)
   pcall(SeedPlan)
