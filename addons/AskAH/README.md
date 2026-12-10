@@ -61,7 +61,7 @@ All of it is saved to `WTF\Account\<ACCOUNT>\SavedVariables\AskAH.lua` on /reloa
 Short and in this order: **Professions** (one card per profession you have), **Gold** for your level bracket, **Leveling** zones and dungeons, then **Commerce Authority** (fastest route to Honored, with your live standing and Merchant's Favor), then your next talents and class quests. Longer reference text (full talent build, rotation, XP tips, other brackets) is hidden until you search for it. Content is in `Knowledge.lua` and `ProfTips.lua`.
 
 Each profession card (`ProfTips.lua`) shows:
-- **Next / Then**: the cheapest route from your skill, built point by point from every guide in `Guides.lua` plus Forever-checked Alchemy steps, priced at your AH (feed + scans, vendor prices for vials and thread). The total to 300 is on the "Then" line.
+- **Next / Then**: the cheapest route from your skill, built point by point from every guide in `Guides.lua` plus Forever-checked steps (Alchemy; Leatherworking to 250; Tailoring 1-230 for Mooncloth, Linen to Runecloth Belt), priced at your AH (feed + scans, vendor prices for vials and thread). The total to 300 is on the "Then" line.
 - **Cooldown**: Arcanite, Legionite, Mooncloth and Refined Deeprock Salt with profit after the 5% cut, and READY or hours left, read from your profession window (open it once).
 - **Sell**: your known recipes that make the most now (needs the window opened once), or for gathering professions the most valuable thing you can gather.
 - **Train**: when you're at your rank cap, where the next Alliance trainer is.
