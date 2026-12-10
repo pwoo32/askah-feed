@@ -15,6 +15,11 @@ rates and "did my auction sell?" keep updating while your PC is off.
   GitHub's cron schedule is unreliable; a 3-hourly cron restarts the chain if
   it ever breaks. To stop it: cancel the running run, or disable the workflow. Your Blizzard API keys come from the repo secrets
   `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET`.
+- **Quest data**: each pass also takes the list of every WoW: Forever quest
+  from [QuestieDB](https://github.com/Questie/QuestieDB) (every 6 hours, saved as
+  `static/questie-ids.txt`), so `AskStatic.ps1` fetches Blizzard's gold, XP and
+  rewards for quests newer than AskQuest's `QuestData.lua`. All quests are looked
+  up again once a day, because Blizzard hotfixes quest rewards without a new build.
 - **`data` branch**: what the feed writes (`FeedData.lua`, `BlizzData.lua`,
   `BlizzQuests.lua`), its tracking state (`state/`, `static/`) and `feed.log`.
   It is replaced every run, so it never builds up history. A run that finds
