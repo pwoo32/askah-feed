@@ -68,6 +68,18 @@ Each profession card (`ProfTips.lua`) shows:
 - **Free slot / Planned**: with a free primary slot, which cooldown profession pays back fastest. `/askah plan tailoring` pins one.
 The list is rebuilt from the client whenever your skills change, so an unlearned profession disappears and a new one shows up right away.
 
+## Full guide and shopping list (0.19.0)
+**Full guide** (button in the Guide window, "Shopping list" above the AH, the minimap menu, or `/askah route [profession]`) opens the whole route for a profession you have or planned: every step from your skill with its crafts, mats and cost, where to train at each cap, recipes to learn, the cooldown it leads to, and the shopping list (need, have in bags + bank, still to buy, price each, total). Vendor items (thread, dyes, vials) are marked "vendor".
+
+At the AH the list buys for you, one click per purchase:
+- Click an item (or **Start**) to search for it. The Buy button shows what one click buys.
+- Commodities (cloth, herbs, ore): one click buys what you still need from the cheapest listings, stopping at a price wall (over 1.5x the cheapest and 1.25x AskAH's price). The server quotes the final price; AskAH confirms it for you only if it's within 5% of the button, otherwise the button turns into **Confirm**.
+- Other items: one click buys the cheapest listing.
+- Over 1.5x the usual price needs a Shift-click. When an item is done it searches the next one by itself. **Skip** moves on.
+- Bought items come by mail; they count as "in the mail" (marked *) until they reach your bags.
+- **Auctionator** makes an Auctionator shopping list if Auctionator is installed, or shows an import string to paste.
+AskAH only uses the C_AuctionHouse API from its own window (never the AH window's code), so the AH's own Buy and Post keep working. Purchases only start from your click; searches wait for the AH throttle.
+
 ## Target client (from the Gemini brief)
 - WoW: Forever, `## Interface: 16001` (modern client API, Lua 5.1)
 - Use `C_*` namespaces; no combat-time automation; SavedVariables for storage

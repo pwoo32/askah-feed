@@ -51,6 +51,7 @@ local VENDOR = {
   [2324] = 25, [2604] = 50, [6260] = 50, [2605] = 100, [4340] = 350, [4342] = 2500, [6261] = 1000, [2325] = 1000, -- bleach / dyes
   [2678] = 10, [4289] = 50, [2880] = 100, [3466] = 2000, [3857] = 500, [7005] = 80, -- spice, salt, flux, coal
 }
+T.VENDOR = VENDOR
 local function Prices() return ns.Data.Prices("faction") end
 local function Market(e) return e and (e.m or e.p) end
 -- copper per unit, or nil if we don't know
@@ -444,7 +445,9 @@ function T.Card(prof, p)
   if tl then lines[#lines + 1] = tl end
   -- a profession leveled for a cooldown shows the route to that skill first
   local goal = (T.OWN[prof] and skill < T.OWN[prof]) and T.OWN[prof] or 300
-  if skill < 300 then NextLines(prof, skill, goal, lines) end
+  if skill < 300 and NextLines(prof, skill, goal, lines) then
+    lines[#lines + 1] = GR .. "   all steps + shopping list: Full guide button, or /askah route" .. R0
+  end
   local cd = CooldownLines(prof, skill)
   if cd then lines[#lines + 1] = Y .. "Cooldown|r " .. cd end
   local sell = T.GATHER_ITEMS[prof] and GatherSell(prof, skill) or T.CraftSell(prof, 3)
