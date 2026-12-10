@@ -133,19 +133,19 @@ T.EXTRA = {
     -- metabot colors; they match kami-labs' counts (Linen Belt 61, Woolen
     -- Cape 36). Mats are raw cloth; bolt-only steps list nothing (the next
     -- steps count that cloth) and the in-game text names the bolts.
-    { 1, 26, "Bolt of Linen Cloth", 25, {}, "sew 25 Bolts of Linen Cloth (50 Linen); keep them for the Linen Belts" },
+    { 1, 26, "Bolt of Linen Cloth", 25, {}, "sew 61 Bolts of Linen Cloth (122 Linen): the first 25 take you to 26, keep all 61 for the Linen Belts" },
     { 26, 73, "Linen Belt", 61, { [2589] = 2, [2320] = 1 } },
     -- Bolt of Woolen Cloth is yellow 70 / green 78 / grey 85 on Forever (metabot),
     -- and the Capes need the bolts anyway, so sew them first for free points.
-    { 73, 83, "Bolt of Woolen Cloth", 24, {}, "sew about 24 Bolts of Woolen Cloth (72 Wool) until they go green; keep them for the Capes" },
+    { 73, 83, "Bolt of Woolen Cloth", 24, {}, "sew 28 Bolts of Woolen Cloth (84 Wool): about 24 take you to 83, keep all of them for the 26 Capes" },
     { 83, 100, "Woolen Cape", 26, { [2592] = 3, [2321] = 1 } },
-    { 100, 120, "Bolt of Silk Cloth", 40, {}, "sew 40 Bolts of Silk Cloth (160 Silk); keep them for the next steps" },
+    { 100, 120, "Bolt of Silk Cloth", 40, {}, "sew 40 Bolts of Silk Cloth (160 Silk) to reach 120; the Hoods use 32. Before each later step, sew what it needs: Packs 48, Vests 80, Pantaloons 64" },
     { 120, 135, "Azure Silk Hood", 16, { [4306] = 8, [6260] = 2, [2321] = 1 } },
     { 135, 150, "Small Silk Pack", 16, { [4306] = 12, [4234] = 2, [2321] = 3 } },
     { 150, 170, "Crimson Silk Vest", 20, { [4306] = 16, [2604] = 2, [2321] = 2 } },
     { 170, 185, "Crimson Silk Pantaloons", 16, { [4306] = 16, [2604] = 2, [4291] = 2 } },
     { 185, 205, "Black Mageweave Leggings", 32, { [4338] = 10, [4291] = 3 } },
-    { 205, 214, "Bolt of Runecloth", 11, {}, "sew 11 Bolts of Runecloth (55 Runecloth); keep them for the Belts" },
+    { 205, 214, "Bolt of Runecloth", 11, {}, "sew 51 Bolts of Runecloth (255 Runecloth): the first 11 take you to 214, keep all 51 for the 17 Belts" },
     { 214, 230, "Runecloth Belt", 17, { [14047] = 15, [14341] = 1 } },
   },
 }
