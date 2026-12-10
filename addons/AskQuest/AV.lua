@@ -32,7 +32,7 @@ AV.PLAN = {
   "  - Pick up every Stormpike quest at the AV entrance in Alterac Mountains and inside Dun Baldar: Proving Grounds, the Lt. Haggerdin insignia chain, Towers and Bunkers, The Graveyards of Alterac, Capture a Mine, Empty Stables, Crystal Cluster.",
   "  - At 58: The Battle of Alterac (Prospector Stonehewer, kill Drek'Thar) then Hero of the Stormpike for a free weapon.",
   "  - Legacy: put points in Diplomat (up to +10% rep at 5/5) if you have them.",
-  "  - Queue from anywhere and keep questing or farming while you wait (8-15 min queues).",
+  "  - Queue at a capital battlemaster or the AV entrance (no remote queue in Forever), then leave and keep questing while you wait (8-15 min queues).",
   "",
   "|cffffd200Each game (Alliance route)|r",
   "  1. Gates open: run south with the offense. Skip Stonehearth and Icewing, they are ours.",
