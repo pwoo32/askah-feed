@@ -1063,6 +1063,20 @@ function S.Advise(itemID, count, raw, at)
     out.closeCall = true
     out.bestWhere, out.best, out.surer = "vendor", vendor, nil
   end
+  -- long shot (Dec 10: "neutral only has 25% chance to sell, should be
+  -- vendored"): under a 35% chance per listing, the relist-3-times value
+  -- hides two or three trips and deposits at risk. List only if ONE listing
+  -- (sold, or vendored after it expires) beats the vendor by half again.
+  local LONG_SHOT = 0.35
+  local bx = out.ah[out.bestWhere or ""]
+  if bx and vendor > 0 and bx.chance < LONG_SHOT then
+    local c = bx.chance
+    local one = c * bx.net - (1 - c) * bx.deposit + (1 - c) * vendor
+    if one < vendor * 1.5 + 20 then
+      out.longShot = { where = out.bestWhere, chance = c }
+      out.bestWhere, out.best, out.surer = "vendor", vendor, nil
+    end
+  end
   if out.bestWhere and out.ah[out.bestWhere] then out.best = out.ah[out.bestWhere].value end
   -- why not the AH, in words, when your own listings of it keep expiring
   if out.bestWhere == "vendor" or not out.bestWhere then
@@ -1100,6 +1114,9 @@ function S.Advise(itemID, count, raw, at)
     if not out.short and x and x.blocked then
       out.short = Rec(w, x) .. ((x.streak or 0) >= 3 and (" (last %d in a row)"):format(x.streak) or (x.moneyLoser and " (net loss)" or ""))
     end
+  end
+  if not out.short and out.longShot then
+    out.short = ("%s AH: only ~%d%% per listing, vendor is surer"):format(out.longShot.where, math.floor(out.longShot.chance * 100 + 0.5))
   end
   if not out.short and out.bestWhere == "vendor" then
     local worst
