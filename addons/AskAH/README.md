@@ -69,6 +69,8 @@ Each profession card (`ProfTips.lua`) shows:
 The list is rebuilt from the client whenever your skills change, so an unlearned profession disappears and a new one shows up right away.
 
 ## Full guide and shopping list (0.19.0)
+The Full guide window lists every guide down the left (0.19.3): every profession with a guide (yours first, then planned, then the rest from skill 1, each with its shopping list), the Guide tab's topics shown whole (Gold, Prot BiS, Commerce Authority, leveling, class), and AskQuest's Road to 60 and Alterac Valley, which open in AskQuest's own windows.
+
 **Full guide** (button in the Guide window, "Shopping list" above the AH, the minimap menu, or `/askah route [profession]`) opens the whole route for a profession you have or planned: every step from your skill with its crafts, mats and cost, where to train at each cap, recipes to learn, the cooldown it leads to, and the shopping list (need, have in bags + bank, still to buy, price each, total). Vendor items (thread, dyes, vials) are marked "vendor".
 
 At the AH the list buys for you, one click per purchase:

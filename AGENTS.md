@@ -4,7 +4,7 @@ This repo holds the owner's own World of Warcraft **WoW: Forever** addons
 (AskAH, AskQuest, !QuietErrors) and the GitHub Actions auction-house feed that
 keeps AskAH's prices current. Claude normally works on it; Codex is the backup.
 Read this whole file before changing anything. Last updated 2026-12-10
-(AskAH 0.19.2, AskQuest 0.9.1). Start with "Current state and open items".
+(AskAH 0.19.3, AskQuest 0.9.1). Start with "Current state and open items".
 
 If you were opened in the PC's `Interface\AddOns` folder instead of the repo:
 the repo is https://github.com/pwoo32/askah-feed, and its `addons/` folder
@@ -48,7 +48,7 @@ setup from them. Write replies in plain, short sentences.
 | `pc` branch | `mine.lua`, uploaded by the PC: house group, realm, the owner's own auction IDs |
 
 The `addons/` snapshot was taken from the live PC install on 2026-12-10
-20:30 UTC (AskAH 0.19.2, AskQuest 0.9.1, !QuietErrors 1.0.0). `FeedData.lua`,
+20:30 UTC (AskAH 0.19.3, AskQuest 0.9.1, !QuietErrors 1.0.0). `FeedData.lua`,
 `BlizzData.lua` and `BlizzQuests.lua` are committed as empty stubs: the real
 ones are generated and come from the `data` branch.
 
@@ -85,7 +85,7 @@ Load order is the `.toc` order. Key files:
 - `Feed.lua` merges `FeedData.lua` (Blizzard AH snapshots) at login. `Blizz.lua` reads `BlizzData.lua` (items, gear stats, sets, recipes, vendor prices).
 - `Professions.lua`, `ProfTips.lua`, `Guides.lua`: profession routes and "you need this to level X". `Knowledge.lua`: guide tab content (gold routes, leveling, Commerce Authority, talents).
 - `BiS.lua`: Prot Warrior pre-raid BiS list and route for the Guide tab (ticks what you own). Tier 0.5 on Forever: Deliana (Ironforge, 58) trades the 8 Valor pieces for a tank Heroism version.
-- `Shop.lua`: the full profession guide window (`/askah route [profession]`, also `shop`): every step, mats, trainers, recipes, and an AH shopping list that buys from the cheapest listings. Purchases only start from the player's click on Buy (hardware event); confirm is automatic only if the server quote is within 5% of the shown price. Never calls the AH frame's own code.
+- `Shop.lua`: the Full guide window (`/askah route [profession]`, also `shop`). Since 0.19.3 it lists every guide down the left: all professions with a guide (each with its shopping list), the Guide tab's topics in full (Gold, Prot BiS, Commerce Authority, leveling, class), and AskQuest's Road to 60 and AV, which open in AskQuest's windows. A profession route shows every step, mats, trainers, recipes, and an AH shopping list that buys from the cheapest listings. Purchases only start from the player's click on Buy (hardware event); confirm is automatic only if the server quote is within 5% of the shown price. Never calls the AH frame's own code.
 - `ItemLevel.lua`, `UI.lua`, `Style.lua`.
 - Sell advice rule (0.18.17+): under a 35% chance to sell per listing at the best AH, vendor it unless one listing beats the vendor by half again (`LONG_SHOT` in SellAdvice.lua). Sell chances are per AH (faction vs neutral differ a lot).
 
@@ -244,7 +244,8 @@ Several agents (Claude threads, Codex) and the owner may touch the same files.
 
 ## Current state and open items (2026-12-10)
 
-- **Installed and in `addons/`:** AskAH 0.19.2 (full profession guide +
+- **Installed and in `addons/`:** AskAH 0.19.3 (full guide view with every
+  profession guide in one window, profession route +
   AH shopping list, BiS list, sell-advice fixes, Tailoring route rebuilt for
   Forever, built-in bonuses for item sets the API lacks), AskQuest 0.9.1
   (Road to 60, `/aqcheck`, AV plan and tracker).
