@@ -135,7 +135,10 @@ T.EXTRA = {
     -- steps count that cloth) and the in-game text names the bolts.
     { 1, 26, "Bolt of Linen Cloth", 25, {}, "sew 25 Bolts of Linen Cloth (50 Linen); keep them for the Linen Belts" },
     { 26, 73, "Linen Belt", 61, { [2589] = 2, [2320] = 1 } },
-    { 73, 100, "Woolen Cape", 36, { [2592] = 3, [2321] = 1 } },
+    -- Bolt of Woolen Cloth is yellow 70 / green 78 / grey 85 on Forever (metabot),
+    -- and the Capes need the bolts anyway, so sew them first for free points.
+    { 73, 83, "Bolt of Woolen Cloth", 24, {}, "sew about 24 Bolts of Woolen Cloth (72 Wool) until they go green; keep them for the Capes" },
+    { 83, 100, "Woolen Cape", 26, { [2592] = 3, [2321] = 1 } },
     { 100, 120, "Bolt of Silk Cloth", 40, {}, "sew 40 Bolts of Silk Cloth (160 Silk); keep them for the next steps" },
     { 120, 135, "Azure Silk Hood", 16, { [4306] = 8, [6260] = 2, [2321] = 1 } },
     { 135, 150, "Small Silk Pack", 16, { [4306] = 12, [4234] = 2, [2321] = 3 } },
