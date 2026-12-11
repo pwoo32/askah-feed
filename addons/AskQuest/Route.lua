@@ -1041,7 +1041,7 @@ end)
 -- so the guide can be corrected. /aqcheck lists the reports.
 local function NpcID(unit)
   local guid = UnitGUID and UnitGUID(unit)
-  if not guid then return nil end
+  if not guid or (issecretvalue and issecretvalue(guid)) then return nil end
   local kind, _, _, _, _, id = strsplit("-", guid)
   if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
 end
@@ -1077,6 +1077,8 @@ local function Offered()
 end
 
 local function CheckNPC()
+  local inInst, itype = IsInInstance and IsInInstance()
+  if inInst and (itype == "pvp" or itype == "arena") then return end
   local npc = NpcID("npc")
   if not npc then return end
   local exp = Expected(npc)

@@ -13,7 +13,7 @@ with auction house and game data.
 | Path | What |
 |---|---|
 | `addons/AskAH/` | **AskAH** (`/askah`): item tooltips with AH price, auction-or-vendor advice and upgrade scoring for your spec; deals window; sales and deposits; Guide tab (gold, leveling, Prot BiS, Commerce Authority); Full guide window with every profession route and an AH shopping list that buys for you |
-| `addons/AskQuest/` | **AskQuest** (`/aq`): best/most XP/most gold quests anywhere, reward and worth-it panels, quest chains, coordinates, boat docks; **Road to 60** (`/aq 60`, `/aq next`, `/aqcheck`) with step-by-step walkthroughs; Alterac Valley plan and tracker (`/aq av`) |
+| `addons/AskQuest/` | **AskQuest** (`/aq`): best/most XP/most gold quests anywhere, reward and worth-it panels, quest chains, coordinates, boat docks; **Road to 60** (`/aq 60`, `/aq next`, `/aqcheck`) with step-by-step walkthroughs; Alterac Valley step-by-step guide, plan and tracker (`/aq av`) |
 | `addons/!QuietErrors/` | Keeps Lua errors in a list (`/errors`) instead of popping up |
 | `notes/` | Plans and decisions: Prot BiS, Tailoring to Mooncloth, AV farm, Forever balance log, taint lessons |
 | `tools/road-to-60/` | Generates AskQuest's `Route.lua` and the Road to 60 doc from Questie's Forever database |
@@ -23,7 +23,7 @@ with auction house and game data.
 | `.github/workflows/feed.yml`, `.github/feed-once.sh` | The cloud feed |
 | `pc/` | Sync scripts for the PC (same as `addons/AskAH/Feed/`) |
 
-Current versions: AskAH 0.19.3, AskQuest 0.9.1 (Dec 11, 2026).
+Current versions: AskAH 0.19.3, AskQuest 0.9.2 (Dec 11, 2026).
 
 ## Install
 
