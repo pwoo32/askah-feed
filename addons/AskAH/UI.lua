@@ -184,7 +184,7 @@ local function Create()
   end
 
   searchBox = CreateFrame("EditBox", nil, window, "SearchBoxTemplate")
-  searchBox:SetSize(300, 20)
+  searchBox:SetSize(210, 20)
   searchBox:SetPoint("TOPLEFT", 20, -70)
   searchBox:SetAutoFocus(false)
   searchBox:HookScript("OnTextChanged", function() ns.RefreshWindow() end)
@@ -194,6 +194,12 @@ local function Create()
   scanBtn:SetPoint("LEFT", searchBox, "RIGHT", 8, 0)
   scanBtn:SetText("Scan AH")
   scanBtn:SetScript("OnClick", function() ns.Data.Scan() end)
+
+  local fullBtn = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+  fullBtn:SetSize(90, 22)
+  fullBtn:SetPoint("LEFT", scanBtn, "RIGHT", 4, 0)
+  fullBtn:SetText("Full guide")
+  fullBtn:SetScript("OnClick", function() if ns.Shop then ns.Shop.Toggle() end end)
 
   scroll = CreateFrame("ScrollFrame", nil, window, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 12, -98)
@@ -314,6 +320,7 @@ end
 
 local MENU_ITEMS = {
   { "Gold and leveling guide", function() ns.ShowWindow(nil, "guide") end },
+  { "Profession guide + shopping list", function() if ns.Shop then ns.Shop.Toggle() end end },
   { "My AH sales", function() if ns.Sales then ns.Sales.ShowView("all") end end },
   { "My auctions (up now)", function() if ns.Sales then ns.Sales.ShowView("active") end end },
   { "AH deals window", function() if ns.Deals then ns.Deals.Toggle() end end },
@@ -457,7 +464,7 @@ if IsLoggedIn and IsLoggedIn() then pcall(ns.UpdateMinimapButton) end
 ---------------------------------------------------------------------------
 -- "Gold & leveling guide" button under the auction house window.
 ---------------------------------------------------------------------------
-local ahButton
+local ahButton, shopButton
 function ns.AttachAHButton()
   local ah = (AuctionHouseFrame and AuctionHouseFrame:IsShown() and AuctionHouseFrame)
           or (AuctionFrame and AuctionFrame:IsShown() and AuctionFrame)
@@ -477,5 +484,18 @@ function ns.AttachAHButton()
   -- bottom (Buy/Sell/Auctions, plus tabs other addons add there)
   ahButton:SetPoint("BOTTOMRIGHT", ah, "TOPRIGHT", -24, 2)
   ahButton:Show()
+  if not shopButton then
+    shopButton = CreateFrame("Button", "AskAHShopButton", UIParent, "UIPanelButtonTemplate")
+    shopButton:SetSize(110, 22)
+    shopButton:SetText("Shopping list")
+    shopButton:SetFrameStrata("HIGH")
+    shopButton:SetScript("OnClick", function() if ns.Shop then ns.Shop.Toggle() end end)
+  end
+  shopButton:ClearAllPoints()
+  shopButton:SetPoint("RIGHT", ahButton, "LEFT", -4, 0)
+  shopButton:Show()
 end
-function ns.DetachAHButton() if ahButton then ahButton:Hide() end end
+function ns.DetachAHButton()
+  if ahButton then ahButton:Hide() end
+  if shopButton then shopButton:Hide() end
+end

@@ -51,6 +51,7 @@ local VENDOR = {
   [2324] = 25, [2604] = 50, [6260] = 50, [2605] = 100, [4340] = 350, [4342] = 2500, [6261] = 1000, [2325] = 1000, -- bleach / dyes
   [2678] = 10, [4289] = 50, [2880] = 100, [3466] = 2000, [3857] = 500, [7005] = 80, -- spice, salt, flux, coal
 }
+T.VENDOR = VENDOR
 local function Prices() return ns.Data.Prices("faction") end
 local function Market(e) return e and (e.m or e.p) end
 -- copper per unit, or nil if we don't know
@@ -101,10 +102,49 @@ T.EXTRA = {
     { 205, 235, "Nightscape Pants", 34, { [4304] = 14, [4291] = 4 } },
     { 235, 250, "Wicked Leather Gauntlets", 15, { [8170] = 8, [2325] = 1, [14341] = 1 } },
   },
+  -- Cooking 275-300 (Dec 9): Forever kept Classic skill ranks for these
+  -- (foreverdiff.com). The live client shows Spotted Yellowtail still yellow
+  -- at 281; wow-professions' Forever guide counts ~72 crafts for 225-285 and
+  -- ~69 for 285-300 (green, low odds). Mightfish Steak (Vivianna, Feathermoon)
+  -- skills up better but its fish is ~30x the price. The Iron Oven (Forever
+  -- camping item) needs 300, so it's never a leveling step.
+  Cooking = {
+    { 275, 285, "Spotted Yellowtail", 12, { [4603] = 1 } },
+    { 285, 300, "Spotted Yellowtail", 69, { [4603] = 1 } },
+    { 275, 300, "Mightfish Steak", 30, { [13893] = 1, [2692] = 1, [3713] = 1 } },
+  },
+  -- Tailoring 1-230 (Mooncloth), Dec 10. Skill colors from metabot.gg's
+  -- Forever recipe table (Runecloth Belt yellow 225, Mooncloth 230/270/300:
+  -- Forever moved the Artisan recipes ~25-30 points down from Classic);
+  -- reagents from Blizzard's Forever recipe API; learn levels from the
+  -- Wowhead and wow-professions Forever guides. Crafts = expected count with
+  -- the usual (grey - skill) / (grey - yellow) odds. Priced at the Dec 9
+  -- Alliance AH, this is the cheapest path even selling nothing; no wool, no
+  -- elementals. Mats are raw cloth (2 Linen / 4 Silk / 5 Mageweave /
+  -- 5 Runecloth per bolt); the two bolt-only steps list nothing because the
+  -- steps after them count that cloth. Sell the Hoods and Runecloth Belts,
+  -- vendor the rest.
+  Tailoring = {
+    { 1, 38, "Bolt of Linen Cloth", 42, { [2589] = 2 } },
+    { 38, 50, "Brown Linen Vest", 13, { [2589] = 2, [2320] = 1 } },
+    { 50, 72, "Linen Belt", 34, { [2589] = 2, [2320] = 1 } },
+    { 72, 82, "Reinforced Linen Cape", 20, { [2589] = 4, [2320] = 3 } },
+    { 82, 100, "Simple Kilt", 35, { [2589] = 8, [2321] = 1 } },
+    { 100, 120, "Bolt of Silk Cloth", 40, {}, "40 bolts for the next steps (their Silk Cloth)" },
+    { 120, 134, "Azure Silk Hood", 15, { [4306] = 8, [6260] = 2, [2321] = 1 } },
+    { 134, 150, "Small Silk Pack", 17, { [4306] = 12, [4234] = 2, [2321] = 3 } },
+    { 150, 174, "Crimson Silk Vest", 25, { [4306] = 16, [2604] = 2, [2321] = 2 } },
+    { 174, 191, "Crimson Silk Pantaloons", 22, { [4306] = 16, [2604] = 2, [4291] = 2 } },
+    { 191, 205, "Black Mageweave Leggings", 26, { [4338] = 10, [4291] = 3 } },
+    { 205, 215, "Bolt of Runecloth", 17, {}, "17 bolts for the Runecloth Belts (their Runecloth)" },
+    { 215, 230, "Runecloth Belt", 16, { [14047] = 15, [14341] = 1 } },
+  },
 }
+-- Skill above which guide-site steps are dropped (their counts were off).
+T.UPTO = { Cooking = 275 }
 -- Skill below which a profession uses only the steps above: the guide sites
 -- are cut to start here (their Classic-era brackets were off for Forever).
-T.OWN = { Leatherworking = 250 }
+T.OWN = { Leatherworking = 250, Tailoring = 230 }
 -- Recipes the guides use that Alliance trainers don't teach in Forever.
 T.BLOCK = { Alchemy = { ["Elixir of Greater Defense"] = true },
   -- needs 40g Refined Deeprock Salt per craft, so it's the cooldown, not a step
@@ -117,6 +157,9 @@ T.WHERE = {
   ["Major Discolored Healing Potion"] = "Artisan trainer",
   ["Wicked Leather Gauntlets"] = "pattern, Leonard Porter, Chillwind Camp (W. Plaguelands), BoP",
   ["Nightscape Pants"] = "Telonis (Darnassus) or Drakk Stonehand (Aerie Peak)",
+  ["Spotted Yellowtail"] = "Gikkix, Steamwheedle Port (Tanaris)",
+  ["Mightfish Steak"] = "Vivianna, Feathermoon (Feralas), 2g",
+  ["Runecloth Belt"] = "Artisan trainer, Theramore; Rune Thread from Ironforge trade goods, not Theramore",
 }
 -- Alliance trainers: { cap you're stuck at, "where to train" }
 T.TRAIN = {
@@ -139,7 +182,7 @@ T.COOLDOWNS = {
   { prof = "Alchemy", short = "Legionite", recipe = "Transmute: Legionite", skill = 275, out = 251290,
     hours = 47, where = "Forever recipe" },
   { prof = "Tailoring", short = "Mooncloth", recipe = "Mooncloth", skill = 230, out = 14342,
-    mats = { [14256] = 2 }, hours = 95, where = "Qia, Everlook (~2g); make at a moonwell (Stormwind Park)" },
+    mats = { [14256] = 2 }, hours = 95, where = "Qia, Everlook (2g, BoP); make at a moonwell (Stormwind Park 35.5, 65.7)" },
   { prof = "Leatherworking", short = "Salt", recipe = "Refined Deeprock Salt", skill = 250, out = 15409,
     mats = { [8150] = 1 }, hours = 71, where = "Salt Shaker (AH, ~2.5g, made by engineers); sell the Salt, or at 225 learn Cured Rugged Hide (Drakk Stonehand): 1 Rugged Hide + 1 Salt = 2 hides at a Tanning Rack" },
 }
@@ -202,12 +245,17 @@ function T.Route(prof, skill, target)
         if st[2] <= own then st = nil
         else st = { own, st[2], st[3], st[4] * (st[2] - own) / (st[2] - st[1]), st[5] } end
       end
+      local upto = site and T.UPTO[prof]
+      if st and upto and st[2] > upto then -- cut the part our own steps cover
+        if st[1] >= upto then st = nil
+        else st = { st[1], upto, st[3], st[4] * (upto - st[1]) / (st[2] - st[1]), st[5] } end
+      end
       if st and not block[st[3]] and st[2] > st[1] then
         local c, unp = StepCost(st[5], prices)
         local perPoint = c * st[4] / (st[2] - st[1])
         if unp > 0 then perPoint = perPoint * 1.5 + 2000 end -- prefer fully priced steps
         steps[#steps + 1] = { from = st[1], to = st[2], rec = st[3], crafts = st[4], mats = st[5],
-                              per = perPoint, unp = unp }
+                              per = perPoint, unp = unp, note = st[6] }
       end
     end
   end
@@ -229,7 +277,7 @@ function T.Route(prof, skill, target)
         cur.to, cur.crafts = s + 1, cur.crafts + craftsPt
         cur.step = best
       else
-        cur = { from = s, to = s + 1, rec = best.rec, crafts = craftsPt, mats = best.mats, step = best }
+        cur = { from = s, to = s + 1, rec = best.rec, crafts = craftsPt, mats = best.mats, step = best, note = best.note }
         out[#out + 1] = cur
       end
     end
@@ -370,7 +418,7 @@ local function NextLines(prof, skill, target, lines)
     local learn = ""
     if KnownRecipe(prof, s1.rec) == false and T.WHERE[s1.rec] then learn = GR .. " (learn: " .. T.WHERE[s1.rec] .. ")" .. R0 end
     lines[#lines + 1] = ("%sNext|r %d-%d %s x%d · %s%s"):format(G, s1.from, s1.to, s1.rec, s1.crafts, Short(s1.cost), learn)
-    lines[#lines + 1] = GR .. "   buy " .. MatsText(s1) .. R0
+    lines[#lines + 1] = GR .. "   " .. (s1.note or ("buy " .. MatsText(s1))) .. R0
     local s2 = route[2]
     local tail = ("to %d ~%s%s"):format(target, Short(total), unp and "+" or "")
     if s2 then
@@ -397,7 +445,9 @@ function T.Card(prof, p)
   if tl then lines[#lines + 1] = tl end
   -- a profession leveled for a cooldown shows the route to that skill first
   local goal = (T.OWN[prof] and skill < T.OWN[prof]) and T.OWN[prof] or 300
-  if skill < 300 then NextLines(prof, skill, goal, lines) end
+  if skill < 300 and NextLines(prof, skill, goal, lines) then
+    lines[#lines + 1] = GR .. "   all steps + shopping list: Full guide button, or /askah route" .. R0
+  end
   local cd = CooldownLines(prof, skill)
   if cd then lines[#lines + 1] = Y .. "Cooldown|r " .. cd end
   local sell = T.GATHER_ITEMS[prof] and GatherSell(prof, skill) or T.CraftSell(prof, 3)
@@ -475,17 +525,26 @@ function T.KeepText(prof, target)
   return #t > 0 and table.concat(t, ", ") or nil
 end
 
--- One-time plan seed: the warrior with Skinning is swapping it for
--- Leatherworking (Salt Shaker). Tailoring is no longer planned.
+-- One-time plan seed (Dec 9): the warrior keeps Alchemy and swaps Skinning
+-- for Tailoring (Mooncloth); Leatherworking (Salt Shaker) is no longer planned.
 local function SeedPlan()
   local c = Char()
-  if c.planSeed == 2 then return end
-  c.planSeed = 2
+  if c.planSeed == 3 then return end
+  c.planSeed = 3
   local profs = c.professions or {}
-  if profs.Skinning and not profs.Leatherworking then
+  if not profs.Tailoring then
     c.plan = c.plan or {}
-    c.plan.Tailoring = nil
-    c.plan.Leatherworking = true
+    c.plan.Leatherworking = nil
+    c.plan.Tailoring = true
+  end
+end
+
+-- Seed at login too, so tooltips and the plan are right without opening the Guide tab.
+do
+  local ev = CreateFrame and CreateFrame("Frame")
+  if ev then
+    ev:RegisterEvent("PLAYER_LOGIN")
+    ev:SetScript("OnEvent", function() pcall(SeedPlan) end)
   end
 end
 
