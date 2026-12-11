@@ -30,9 +30,7 @@ AV.PLAN = {
   "",
   "|cffffd200Before your first game (once)|r",
   "  - Pick up every Stormpike quest at the AV entrance in Alterac Mountains and inside Dun Baldar: Proving Grounds, the Lt. Haggerdin insignia chain, Towers and Bunkers, The Graveyards of Alterac, Capture a Mine, Empty Stables, Crystal Cluster.",
-  "  - They give XP on Forever: Towers and Bunkers, Graveyards, Capture a Mine, Proving Grounds and each insignia upgrade 6,600 XP; first 20 Armor Scraps 6,600 XP.",
-  "  - At 58: The Battle of Alterac (Prospector Stonehewer, kill Drek'Thar, 9,950 XP) then Hero of the Stormpike for a free weapon.",
-  "  - Skip repeatable item turn-ins (crystals, supplies, stables): no XP, 1-5 rep each. Only while waiting for 21:00.",
+  "  - At 58: The Battle of Alterac (Prospector Stonehewer, kill Drek'Thar) then Hero of the Stormpike for a free weapon.",
   "  - Legacy: put points in Diplomat (up to +10% rep at 5/5) if you have them.",
   "  - Queue at a capital battlemaster or the AV entrance (no remote queue in Forever), then leave and keep questing while you wait (8-15 min queues).",
   "",
@@ -62,7 +60,7 @@ AV.PLAN = {
   "|cffffd200Expected time|r: ~1,000-1,100 rep per 25-30 min game. With a 10 min queue ~1,500 rep/hour,",
   "  so Honored ~6h, Revered ~13h, Exalted ~26h (about 38 games). Faster if you quest while queued.",
   "",
-  "|cffffd200Not confirmed for Forever|r: exact rep per objective, one-time quest rep (most list 100),",
+  "|cffffd200Not confirmed for Forever|r: exact rep per objective, one-time quest rep (sources say 100 to 500),",
   "  mark prices on Stormpike gear, and whether AV kills give XP. /aq av stats shows your own measured numbers.",
 }
 

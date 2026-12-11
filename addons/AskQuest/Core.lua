@@ -519,6 +519,10 @@ local HELP = {
     { "guide on|off", "let \"best for me\" follow the leveling guide" },
     { "offspec auto|arms|prot|fury|off", "dual spec: also check rewards for your other spec" },
   } },
+  { "Road to 60", {
+    { "60", "or: route - step-by-step 56-60 plan: Hyjal, every dungeon quest, Onyxia/UBRS/Scholomance keys, Tier 0.5, raids; ticks itself" },
+    { "next", "print the next step of the Road to 60 and pin it on your map" },
+  } },
   { "Alterac Valley", {
     { "av", "the fastest Stormpike rep plan: route, your job, rewards, time to Exalted" },
     { "av stats", "your measured rep, honor and XP per match and per hour, and hours left to each standing" },
@@ -548,6 +552,14 @@ SlashCmdList.ASKQUEST = function(msg)
   end
   if (lower == "av" or lower:match("^av%s")) and ns.AV then
     ns.AV.Command(strtrim(lower:sub(3)))
+    return
+  end
+  if (lower == "60" or lower == "route" or lower == "road" or lower == "road to 60" or lower == "attune" or lower == "attunements") and ns.Route then
+    ns.Route.Toggle()
+    return
+  end
+  if lower == "next" and ns.Route then
+    ns.Route.PrintNext()
     return
   end
   if lower == "guide" then

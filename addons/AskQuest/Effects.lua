@@ -451,11 +451,99 @@ end
 -------------------------------------------------------------------------------
 -- Set bonuses: what swapping an item in changes about your active bonuses.
 -------------------------------------------------------------------------------
+-- Built-in set bonuses for sets that gear points to but Blizzard's Forever
+-- API doesn't serve (not in its set index, and a direct lookup is a 404 on
+-- both the Forever and the Classic Era data, checked 2026-12-09). The feed's
+-- sets win when it has them. Bonus text is Forever's own, from the game
+-- client data on outof.games/realms/forever (item-set pages, read
+-- 2026-12-09); 1682 from guildorder.com/games/wow_forever. Lines marked
+-- "approx" were shortened by the source and keep its numbers.
+-- Left out: 1789-1793 (Season of Discovery Leatherworking sets that Forever's
+-- recipe list still carries, but whose items aren't in the Forever game data).
+local FALLBACK_SETS = {
+  [161] = { n = "Defias Leather", i = { 10399, 10400, 10401, 10402, 10403 },
+    e = { "2:+5 Arcane Resistance.", "3:+15 Attack Power against Humanoids.",
+          "4:Melee attacks which strike from behind have a 5% chance to make the target bleed for 70 to 85 damage over 5 sec.", -- approx
+          "5:Increased Daggers +1." } },
+  [162] = { n = "Embrace of the Viper", i = { 6473, 10410, 10411, 10412, 10413 },
+    e = { "2:+10 Intellect.", "3:+10 Attack Power.",
+          "4:Taking damage while at or below 25% health causes you to restore 100 health and mana over 5 sec. This effect can only trigger once every 5 min.",
+          "5:Grants your melee attacks a chance to inflict Dream Venom, stunning the target for 1 sec." } },
+  [163] = { n = "Chain of the Scarlet Crusade", i = { 10328, 10329, 10330, 10331, 10332, 10333 },
+    e = { "2:+10 Shadow Resistance.", "3:+30 Attack Power against Undead.",
+          "4:Taking damage has a 15% chance to grant Enraging Light for 10 sec, causing your melee attacks to deal 20 Holy damage.",
+          "5:Improves your chance to hit by 1.0%.",
+          "6:Taking damage while at or below 20% health grants you a shield, absorbing 480 damage for 10 sec. Can only occur once every 4 min." } },
+  [181] = { n = "Magister's Regalia", i = { 16682, 16683, 16684, 16685, 16686, 16687, 16688, 16689 },
+    e = { "2:+8 All Resistances.", "3:Increases damage and healing done by magical spells and effects by up to 18.",
+          "4:When struck in combat has a 2% chance of freezing the attacker in place for 3 sec.",
+          "5:Your spellcasts have a 5% chance to energize you for 200 mana.", "6:Restores 8 mana per 5 sec." } },
+  [182] = { n = "Vestments of the Devout", i = { 16690, 16691, 16692, 16693, 16694, 16695, 16696, 16697 },
+    e = { "2:+8 All Resistances.", "3:Increases damage and healing done by magical spells and effects by up to 18.",
+          "4:When struck in combat has a 2% chance of shielding the wearer, absorbing 585 damage. Can only occur once every 60 sec.",
+          "5:Your spellcasts have a 5% chance to energize you for 200 mana.", "6:Restores 8 mana per 5 sec." } },
+  [183] = { n = "Dreadmist Raiment", i = { 16698, 16699, 16700, 16701, 16702, 16703, 16704, 16705 },
+    e = { "2:+8 All Resistances.", "3:Increases damage and healing done by magical spells and effects by up to 18.",
+          "4:When struck in combat has a 2% chance of causing the attacker to flee in terror for 2 sec.",
+          "5:Your spellcasts have a 5% chance to heal you for 270 to 330.", "6:Restores 8 mana per 5 sec." } },
+  [184] = { n = "Shadowcraft Armor", i = { 16707, 16708, 16709, 16710, 16711, 16712, 16713, 16721 },
+    e = { "2:+8 All Resistances.", "3:+30 Attack Power.",
+          "4:When struck in combat has a 5% chance to remove a Snare effect from yourself. Can only occur once every 60 sec.", -- approx
+          "5:Chance on melee attack to restore 20 energy.", -- approx
+          "6:Restores 15 health per 5 sec." } },
+  [185] = { n = "Wildheart Raiment", i = { 16706, 16714, 16715, 16716, 16717, 16718, 16719, 16720 },
+    e = { "2:+8 All Resistances.", "3:Increases damage and healing done by magical spells and effects by up to 18.",
+          "3:+30 Attack Power.",
+          "4:When struck in combat, has a 5% chance to increase your movement speed by 10% for 8 sec. Can only occur once every 60 sec.",
+          "5:Your spellcasts have a 5% chance to energize you for 200 mana.", -- approx (also 20 Energy / 10 Rage by form)
+          "6:Restores 8 mana per 5 sec." } },
+  [186] = { n = "Beaststalker Armor", i = { 16674, 16675, 16676, 16677, 16678, 16679, 16680, 16681 },
+    e = { "2:+8 All Resistances.", "3:+30 Attack Power.",
+          "4:When struck in combat, has a 8% chance to remove a Root effect from yourself. Can only occur once every 60 sec.",
+          "5:Your melee and ranged autoattacks have a 5% chance to energize you for 200 mana.", "6:Restores 8 mana per 5 sec." } },
+  [187] = { n = "The Elements", i = { 16666, 16667, 16668, 16669, 16670, 16671, 16672, 16673 },
+    e = { "2:+8 All Resistances.", "3:Increases damage and healing done by magical spells and effects by up to 18.",
+          "4:When struck in melee combat, has a 5% chance of Disarming the attacker for 4 sec. Can only occur once every 60 sec.",
+          "5:Chance on melee autoattack and spellcast to increase your damage and healing done by magical spells and effects by up to 65 for 10 sec.",
+          "6:Restores 8 mana per 5 sec." } },
+  [188] = { n = "Lightforge Armor", i = { 16722, 16723, 16724, 16725, 16726, 16727, 16728, 16729 },
+    e = { "2:+8 All Resistances.", "3:Increases damage and healing done by magical spells and effects by up to 18.",
+          "4:When struck by a harmful spell, has a 7% chance of Silencing the caster for 3 sec. Can only occur once every 60 sec.",
+          "5:Chance on melee autoattack and spellcast to increase your damage and healing done by magical spells and effects by up to 65 for 10 sec.",
+          "6:Restores 8 mana per 5 sec." } },
+  [189] = { n = "Battlegear of Valor", i = { 16730, 16731, 16732, 16733, 16734, 16735, 16736, 16737 },
+    e = { "2:+8 All Resistances.", "3:+15 Strength.",
+          "4:When struck in combat, has a 10% chance to remove a Disarm effect from yourself. Can only occur once every 60 sec.",
+          "5:Chance on melee attack to heal you for 88 to 132 and energize you for 10 Rage.",
+          "6:Restores 15 health per 5 sec." } },
+  [1682] = { n = "Battlegear of Valor", i = { 226764, 226765, 226766, 226767, 226768, 226769, 226770, 226771 },
+    e = { "2:+200 Armor.", "4:+40 Attack Power.",
+          "6:Chance on melee attack to heal you for 88 to 132 and energize you for 10 Rage.",
+          "8:+8 All Resistances." } },
+  -- Forever's crafted Shaman set; only the four pieces in the Forever recipe
+  -- list are known by ID (the set has six). The gear data names the set too.
+  [2111] = { n = "The Spiritcaller's Storm", i = { 276538, 276539, 276540, 276541 },
+    e = { "2:Improves your chance to hit by 1.0%.", "3:Reduces the cooldown of your Earthbind Totem spell by 2 sec.",
+          "4:Increases damage done by your spells and effects by up to 21 when fighting Elementals.",
+          "5:Reduces the cooldown of your Lava Burst spell by 1 sec." } },
+}
+local fallbackOf
 local function SetData(id)
   local B = AskAHBlizzAPI or (ns.Blizz)
-  if not (B and B.SetOf) then return nil end
-  return B.SetOf(id)
+  local sid, set
+  if B and B.SetOf then sid, set = B.SetOf(id) end
+  if set then return sid, set end
+  if not id then return nil end
+  if not fallbackOf then
+    fallbackOf = {}
+    for fsid, fs in pairs(FALLBACK_SETS) do for _, iid in ipairs(fs.i) do fallbackOf[iid] = fsid end end
+  end
+  local g = B and B.Gear and B.Gear(id)
+  local fsid = (g and g.set and FALLBACK_SETS[g.set] and g.set) or fallbackOf[id]
+  if fsid then return fsid, FALLBACK_SETS[fsid] end
+  return nil
 end
+E.SetData = SetData
 
 local function IDof(link) return link and tonumber(link:match("item:(%d+)")) end
 
@@ -481,7 +569,10 @@ function E.SetDelta(newLink, oldLink, score)
     local s = {}
     for _, e in ipairs(set.e or {}) do
       local n, txt = e:match("^(%d+):(.*)$")
-      if n and tonumber(n) <= count then E.AddText(s, (txt:gsub("^Set: ", "")), ctx, "set") end
+      if n and tonumber(n) <= count then
+        local t = txt:gsub("^Set: ", "")
+        if not PlusLine(s, t:lower(), ctx, false) then E.AddText(s, t, ctx, t:lower():find("chance on") and "proc" or "set") end
+      end
     end
     return score(s)
   end
@@ -503,7 +594,9 @@ function E.SetDelta(newLink, oldLink, score)
   end
   if osid and osid ~= sid then
     local have = Have(oset)
-    delta = delta - (Value(oset, have) - Value(oset, have - 1) + Next(oset, have) - Next(oset, have - 1))
+    local loss = Value(oset, have) - Value(oset, have - 1) + Next(oset, have) - Next(oset, have - 1)
+    delta = delta - loss
+    if loss > 0.05 and not text then text = ("breaks set: %d of %d %s"):format(have - 1, #oset.i, oset.n) end
   end
   return delta, text
 end

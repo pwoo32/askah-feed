@@ -170,8 +170,18 @@ if ($Force -or $state['build'] -ne $build) {
 }
 $changed = $false
 
+# Effect descriptions were added to the gear record. Refresh the cached gear
+# once so the next normal feed run writes them into BlizzData.lua.
+if (-not $state['effectText']) {
+  $gearFile = Join-Path $Static 'gear.json'
+  if (Test-Path $gearFile) { Remove-Item $gearFile }
+  $state['effectText'] = 1
+  Save-Cache 'state' $state
+  $changed = $true
+}
+
 $items = Load-Cache 'items'     # id -> "name|quality|ilvl|req|class|subclass|invtype|sell|buy|stack|src"
-$gear = Load-Cache 'gear'       # id -> "armor|dps|speed|min|max|STAT:v,...|setId|classIds|bind"
+$gear = Load-Cache 'gear'       # id -> "armor|dps|speed|min|max|STAT:v,...|setId|classIds|bind|encoded spell descriptions"
 $sets = Load-Cache 'sets'       # id -> { n, i, e }
 $recipes = Load-Cache 'recipes' # id -> "name|profession|category|craftedId|qty|reagent:qty,..."
 $quests = Load-Cache 'quests'   # id -> "xp|money|choice,...|fixed,...|typeId"
@@ -259,30 +269,54 @@ if (-not $state['recipes']) {
 }
 
 # ---------------------------------------------------------------- 3. quests (AskQuest's quest list)
-if (-not $state['quests'] -and (Test-Path $QuestDataFile)) {
+# Quest IDs: AskQuest's QuestData.lua plus static\questie-ids.txt (every Forever
+# quest QuestieDB knows, written by the cloud feed), so quests added since
+# QuestData.lua was built get Blizzard's gold, XP and rewards too. Blizzard
+# hotfixes quest rewards without a new build, so all quests are looked up
+# again once a day.
+$questIdsFile = Join-Path $Static 'questie-ids.txt'
+if ((Test-Path $QuestDataFile) -or (Test-Path $questIdsFile)) {
   $ids = @{}
-  foreach ($m in [regex]::Matches([IO.File]::ReadAllText($QuestDataFile), '(?m)^\[(\d+)\]=\{"')) { $ids[$m.Groups[1].Value] = 1 }
-  $todo = @($ids.Keys | Where-Object { -not $quests.ContainsKey($_) })
-  for ($s = 0; $s -lt $todo.Count; $s += 600) {
-    $chunk = $todo[$s..([Math]::Min($s + 599, $todo.Count - 1))]
-    $qb = Fetch-Many ($chunk | ForEach-Object { "/data/wow/quest/$_" }) 'static-forever'
-    foreach ($qid in $chunk) {
-      $p = "/data/wow/quest/$qid"
-      if (-not $qb.ContainsKey($p)) { continue }
-      if (-not $qb[$p]) { $quests[$qid] = ''; continue }
-      $q = Parse-Json $qb[$p]
-      $rw = G $q 'rewards'
-      $choice = (Arr (G $rw 'items' 'choice_of') | ForEach-Object { G $_ 'item' 'id' }) -join ','
-      $fixed = (Arr (G $rw 'items' 'items') | ForEach-Object { G $_ 'item' 'id' }) -join ','
-      $money = G $rw 'money' 'value'; if ($null -eq $money) { $money = 0 }
-      $quests[$qid] = '{0}|{1}|{2}|{3}|{4}' -f (G $rw 'experience'), $money, $choice, $fixed, (G $q 'type' 'id')
-    }
-    Save-Cache 'quests' $quests
+  if (Test-Path $QuestDataFile) {
+    foreach ($m in [regex]::Matches([IO.File]::ReadAllText($QuestDataFile), '(?m)^\[(\d+)\]=\{"')) { $ids[$m.Groups[1].Value] = 1 }
   }
-  if (@($ids.Keys | Where-Object { -not $quests.ContainsKey($_) }).Count -eq 0) { $state['quests'] = 1 }
-  $changed = $true
-  Save-Cache 'state' $state
-  Log ("quests: {0} of {1} found" -f @($quests.Values | Where-Object { $_ }).Count, $ids.Count)
+  if (Test-Path $questIdsFile) {
+    foreach ($l in [IO.File]::ReadAllLines($questIdsFile)) { $l = $l.Trim(); if ($l -match '^\d+$') { $ids[$l] = 1 } }
+  }
+  $now = [int][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+  $age = $now - [int]$state['questsAt']
+  if ($quests.Count -and $age -gt 86400) {
+    Log "quests: daily refresh (Blizzard hotfixes quest rewards between builds)"
+    $oldQuests = $quests
+    $quests = @{}
+    $state['questsAt'] = $now
+  } else { $oldQuests = @{} }
+  $todo = @($ids.Keys | Where-Object { -not $quests.ContainsKey($_) })
+  if ($todo.Count) {
+    for ($s = 0; $s -lt $todo.Count; $s += 600) {
+      $chunk = $todo[$s..([Math]::Min($s + 599, $todo.Count - 1))]
+      $qb = Fetch-Many ($chunk | ForEach-Object { "/data/wow/quest/$_" }) 'static-forever'
+      foreach ($qid in $chunk) {
+        $p = "/data/wow/quest/$qid"
+        if (-not $qb.ContainsKey($p)) { continue }
+        if (-not $qb[$p]) { $quests[$qid] = ''; continue }
+        $q = Parse-Json $qb[$p]
+        $rw = G $q 'rewards'
+        $choice = (Arr (G $rw 'items' 'choice_of') | ForEach-Object { G $_ 'item' 'id' }) -join ','
+        $fixed = (Arr (G $rw 'items' 'items') | ForEach-Object { G $_ 'item' 'id' }) -join ','
+        $money = G $rw 'money' 'value'; if ($null -eq $money) { $money = 0 }
+        $quests[$qid] = '{0}|{1}|{2}|{3}|{4}' -f (G $rw 'experience'), $money, $choice, $fixed, (G $q 'type' 'id')
+      }
+      Save-Cache 'quests' $quests
+    }
+    # anything Blizzard didn't answer this time keeps yesterday's answer
+    foreach ($k in @($oldQuests.Keys)) { if (-not $quests.ContainsKey($k)) { $quests[$k] = $oldQuests[$k] } }
+    Save-Cache 'quests' $quests
+    if (@($ids.Keys | Where-Object { -not $quests.ContainsKey($_) }).Count -eq 0) { $state['quests'] = 1; if (-not $state['questsAt']) { $state['questsAt'] = $now } }
+    $changed = $true
+    Save-Cache 'state' $state
+    Log ("quests: {0} of {1} found ({2} looked up)" -f @($quests.Values | Where-Object { $_ }).Count, $ids.Count, $todo.Count)
+  } elseif (-not $state['questsAt']) { $state['questsAt'] = $now; Save-Cache 'state' $state }
 }
 
 # ---------------------------------------------------------------- 4. items we need but Forever's list lacks
@@ -353,9 +387,14 @@ function Gear-Line($d) {
   $stats = ($st.Keys | ForEach-Object { "${_}:$($st[$_])" }) -join ','
   $classes = (Arr (G $pv 'requirements' 'playable_classes' 'links') | ForEach-Object { G $_ 'id' }) -join ','
   $bind = @{ ON_ACQUIRE = 1; ON_EQUIP = 2; ON_USE = 3; QUEST = 4 }[[string](G $pv 'binding' 'type')]
-  return '{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}' -f (G $pv 'armor' 'value'), (Num (G $pv 'weapon' 'dps' 'value')),
+  $effects = @((Arr (G $pv 'spells')) | ForEach-Object {
+    $desc = [string](G $_ 'description')
+    if ($desc) { [Uri]::EscapeDataString($desc) }
+  }) -join ';'
+  $line = '{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}' -f (G $pv 'armor' 'value'), (Num (G $pv 'weapon' 'dps' 'value')),
     (G $pv 'weapon' 'attack_speed' 'value'), (G $pv 'weapon' 'damage' 'min_value'), (G $pv 'weapon' 'damage' 'max_value'),
     $stats, (G $pv 'set' 'item_set' 'id'), $classes, $bind
+  return ('{0}|{1}' -f $line, $effects)
 }
 # Classic Era items: an empty entry from an earlier run means it was only tried on Forever.
 foreach ($k in @($gear.Keys)) { if ($gear[$k] -eq '' -and $items.ContainsKey($k) -and $items[$k].EndsWith('|c')) { $gear.Remove($k) } }
@@ -377,19 +416,50 @@ if ($todo.Count) {
 }
 
 # ---------------------------------------------------------------- 6. item sets
+function Set-Entry($j) {
+  return @{ n = (Loc (G $j 'name')); i = @(Arr (G $j 'items') | ForEach-Object { G $_ 'id' })
+    e = @(Arr (G $j 'effects') | ForEach-Object { "$(G $_ 'required_count'):$(Loc (G $_ 'display_string'))" }) }
+}
 if (-not $state['sets']) {
   $si = Fetch-Many @('/data/wow/item-set/index') 'static-forever'
   $list = Arr (G (Parse-Json $si['/data/wow/item-set/index']) 'item_sets')
   $sb = Fetch-Many ($list | ForEach-Object { "/data/wow/item-set/$(G $_ 'id')" }) 'static-forever'
   foreach ($e in $list) {
     $sid = [string](G $e 'id'); $b = $sb["/data/wow/item-set/$sid"]; if (-not $b) { continue }
-    $j = Parse-Json $b
-    $sets[$sid] = @{ n = (Loc (G $j 'name')); i = @(Arr (G $j 'items') | ForEach-Object { G $_ 'id' })
-      e = @(Arr (G $j 'effects') | ForEach-Object { "$(G $_ 'required_count'):$(Loc (G $_ 'display_string'))" }) }
+    $sets[$sid] = Set-Entry (Parse-Json $b)
   }
   $state['sets'] = 1; $changed = $true
   Save-Cache 'sets' $sets; Save-Cache 'state' $state
   Log ("item sets: {0}" -f $sets.Count)
+}
+# Forever's set index leaves out sets its own gear points to (the dungeon
+# sets such as Battlegear of Valor, 189, and some class tier sets), so their
+# bonuses were missing. Look up every set a gear record names that we don't
+# have: Forever first, then Classic Era. Each is tried once per game build.
+$tried = @{}; foreach ($x in (Arr $state['setsTried'])) { $tried[[string]$x] = 1 }
+$want = @{}
+foreach ($v in @($gear.Values)) {
+  if (-not $v -or $v -eq '-') { continue }
+  $sid = ([string]$v).Split('|')[6]
+  if ($sid -and -not $sets.ContainsKey($sid) -and -not $tried.ContainsKey($sid)) { $want[$sid] = 1 }
+}
+if ($want.Count) {
+  $ids = @($want.Keys | Sort-Object { [int]$_ })
+  $from = @{}
+  foreach ($ns in @('static-forever', 'static-classic1x')) {
+    $left = @($ids | Where-Object { -not $sets.ContainsKey($_) }); if (-not $left.Count) { break }
+    $sb = Fetch-Many ($left | ForEach-Object { "/data/wow/item-set/$_" }) $ns
+    foreach ($sid in $left) {
+      $b = $sb["/data/wow/item-set/$sid"]
+      if ($b) { $sets[$sid] = Set-Entry (Parse-Json $b); $from[$ns] = 1 + [int]$from[$ns] }
+    }
+  }
+  $state['setsTried'] = @(@($tried.Keys) + $ids)
+  $added = @($ids | Where-Object { $sets.ContainsKey($_) })
+  if ($added.Count) { $changed = $true }
+  Save-Cache 'sets' $sets; Save-Cache 'state' $state
+  Log ("item sets named by gear but not in the index: {0} looked up, {1} found ({2} Forever, {3} Classic Era)" -f
+    $ids.Count, $added.Count, [int]$from['static-forever'], [int]$from['static-classic1x'])
 }
 
 # ---------------------------------------------------------------- write the Lua files

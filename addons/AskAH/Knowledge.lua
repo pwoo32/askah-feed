@@ -358,6 +358,12 @@ function R.Entries()
       "commerce authority durotar supply rep reputation honored writ crate favor whale cunning", lvl < 35)
   end
 
+  -- 2c. Prot warrior BiS and the fastest run order (BiS.lua)
+  if ns.BiS then
+    local ok, err = pcall(ns.BiS.AddEntries, Add, lvl, class)
+    if not ok then Add("Prot BiS", "Error", tostring(err), "bis") end
+  end
+
   -- 3. Leveling
   if lvl < 60 then
     local levT = ("Leveling (%d)"):format(lvl)

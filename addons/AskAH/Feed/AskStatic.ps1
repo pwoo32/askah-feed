@@ -416,19 +416,50 @@ if ($todo.Count) {
 }
 
 # ---------------------------------------------------------------- 6. item sets
+function Set-Entry($j) {
+  return @{ n = (Loc (G $j 'name')); i = @(Arr (G $j 'items') | ForEach-Object { G $_ 'id' })
+    e = @(Arr (G $j 'effects') | ForEach-Object { "$(G $_ 'required_count'):$(Loc (G $_ 'display_string'))" }) }
+}
 if (-not $state['sets']) {
   $si = Fetch-Many @('/data/wow/item-set/index') 'static-forever'
   $list = Arr (G (Parse-Json $si['/data/wow/item-set/index']) 'item_sets')
   $sb = Fetch-Many ($list | ForEach-Object { "/data/wow/item-set/$(G $_ 'id')" }) 'static-forever'
   foreach ($e in $list) {
     $sid = [string](G $e 'id'); $b = $sb["/data/wow/item-set/$sid"]; if (-not $b) { continue }
-    $j = Parse-Json $b
-    $sets[$sid] = @{ n = (Loc (G $j 'name')); i = @(Arr (G $j 'items') | ForEach-Object { G $_ 'id' })
-      e = @(Arr (G $j 'effects') | ForEach-Object { "$(G $_ 'required_count'):$(Loc (G $_ 'display_string'))" }) }
+    $sets[$sid] = Set-Entry (Parse-Json $b)
   }
   $state['sets'] = 1; $changed = $true
   Save-Cache 'sets' $sets; Save-Cache 'state' $state
   Log ("item sets: {0}" -f $sets.Count)
+}
+# Forever's set index leaves out sets its own gear points to (the dungeon
+# sets such as Battlegear of Valor, 189, and some class tier sets), so their
+# bonuses were missing. Look up every set a gear record names that we don't
+# have: Forever first, then Classic Era. Each is tried once per game build.
+$tried = @{}; foreach ($x in (Arr $state['setsTried'])) { $tried[[string]$x] = 1 }
+$want = @{}
+foreach ($v in @($gear.Values)) {
+  if (-not $v -or $v -eq '-') { continue }
+  $sid = ([string]$v).Split('|')[6]
+  if ($sid -and -not $sets.ContainsKey($sid) -and -not $tried.ContainsKey($sid)) { $want[$sid] = 1 }
+}
+if ($want.Count) {
+  $ids = @($want.Keys | Sort-Object { [int]$_ })
+  $from = @{}
+  foreach ($ns in @('static-forever', 'static-classic1x')) {
+    $left = @($ids | Where-Object { -not $sets.ContainsKey($_) }); if (-not $left.Count) { break }
+    $sb = Fetch-Many ($left | ForEach-Object { "/data/wow/item-set/$_" }) $ns
+    foreach ($sid in $left) {
+      $b = $sb["/data/wow/item-set/$sid"]
+      if ($b) { $sets[$sid] = Set-Entry (Parse-Json $b); $from[$ns] = 1 + [int]$from[$ns] }
+    }
+  }
+  $state['setsTried'] = @(@($tried.Keys) + $ids)
+  $added = @($ids | Where-Object { $sets.ContainsKey($_) })
+  if ($added.Count) { $changed = $true }
+  Save-Cache 'sets' $sets; Save-Cache 'state' $state
+  Log ("item sets named by gear but not in the index: {0} looked up, {1} found ({2} Forever, {3} Classic Era)" -f
+    $ids.Count, $added.Count, [int]$from['static-forever'], [int]$from['static-classic1x'])
 }
 
 # ---------------------------------------------------------------- write the Lua files
