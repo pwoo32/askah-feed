@@ -5,6 +5,7 @@ This repo holds the owner's own World of Warcraft **WoW: Forever** addons
 keeps AskAH's prices current. Claude normally works on it; Codex is the backup.
 Read this whole file before changing anything. Last updated 2026-12-11
 (AskAH 0.19.3, AskQuest 0.9.1). Start with "Current state and open items".
+**APIs, data URLs and how to get credentials: [`docs/API.md`](docs/API.md).**
 
 If you were opened in the PC's `Interface\AddOns` folder instead of the repo:
 the repo is https://github.com/pwoo32/askah-feed, and its `addons/` folder
@@ -79,6 +80,8 @@ setup from them. Write replies in plain, short sentences.
 | `addons/AskQuest/` | AskQuest addon source |
 | `addons/!QuietErrors/` | Small error-catcher addon (not currently installed; the owner uses BugGrabber + BugSack) |
 | `notes/` | Decisions and plans: `forever-balance-log.md` (hotfix -> stat-weight changes), `deposit-guard.md` (taint lesson), `prot-bis-plan.md`, `tailoring-to-mooncloth.md`, `av-farm-plan.md` |
+| `docs/API.md` | Blizzard API (auth, namespaces, endpoints), the public `data` branch URLs, where credentials live, how to run the feed |
+| `research/` | Early quest reward CSV |
 | `tools/road-to-60/` | Python that generates `addons/AskQuest/Route.lua` and the Road to 60 doc from Questie's Forever database (see "Road to 60" below) |
 | `.github/workflows/feed.yml`, `.github/feed-once.sh` | Cloud AH feed (runs every 5 min on Actions) |
 | `AskAH/Feed/AskAHFeed.ps1`, `AskAH/Feed/AskStatic.ps1` | **The copies the cloud feed runs.** Separate from `addons/AskAH/Feed/` |
@@ -317,7 +320,7 @@ Several agents (Claude threads, Codex) and the owner may touch the same files.
 - Plays the AH for gold. Prices are usually checked at the Stormwind
   (faction) AH; the neutral AHs sell far less of most things.
 
-## Current state and open items (2026-12-10)
+## Current state and open items (2026-12-11)
 
 - **Installed and in `addons/`:** AskAH 0.19.3 (full guide view with every
   profession guide in one window, profession route +
@@ -340,6 +343,12 @@ Several agents (Claude threads, Codex) and the owner may touch the same files.
   cloud runs the repo copy, so this only matters if the old local feed runs).
 - **Item sets 1789-1793** (Season of Discovery leatherworking sets still in
   Forever's recipe list) have no bonus data anywhere; left out on purpose.
-- The release zip in the project files (AskAH 0.14.0) is stale.
+- **API access for Codex:** reading data needs no key (public `data`
+  branch). Calling Blizzard directly needs the owner's API client: on the PC
+  it's already in `AskAH\Feed\config.json`; for Codex in the cloud the owner
+  must add `BLIZZARD_CLIENT_ID`/`BLIZZARD_CLIENT_SECRET` to the Codex
+  environment's secrets. Never ask for the key in chat or commit it.
+- The release zip in the project files (AskAH 0.14.0) is stale; the handoff
+  zip (`codex-handoff.zip`) is current.
 - `/aqcheck` entries from play: any listed giver means a Route step is wrong;
   fix it in `tools/road-to-60/route.py` with a Forever source, regenerate.
