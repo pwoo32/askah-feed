@@ -70,6 +70,7 @@ local HELP = {
     { "add Question? = Answer", "save your own entry (mine, remove <n>)" },
     { "stats, bags", "your character stats or bags" },
     { "plan <profession>|clear", "a profession you mean to take; it leads the free-slot tips" },
+    { "route [profession]", "full profession guide: every step, trainers, shopping list; buy from it at the AH (also: shop)" },
   } },
   { "Data", {
     { "feed", "hourly Blizzard AH data status (feed group 1-5)" },
@@ -301,6 +302,8 @@ SlashCmdList.ASKAH = function(msg)
     for _, l in ipairs(ns.Prof and ns.Prof.GuideReport and ns.Prof.GuideReport(id) or { "profession code didn't load." }) do Print(l) end
   elseif cmd == "plan" then
     Print(ns.ProfTips and ns.ProfTips.Plan(rest) or "profession tips didn't load.")
+  elseif cmd == "route" or cmd == "shop" or cmd == "shopping" then
+    if ns.Shop then ns.Shop.Show(rest) else Print("the full guide didn't load (restart the game after updating).") end
   elseif cmd == "tab" then
     ns.ShowWindow(nil, rest:lower())
   else

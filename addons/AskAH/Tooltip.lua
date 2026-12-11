@@ -797,7 +797,7 @@ function T.PlanNeeds(itemID)
   if not (c.plan and next(c.plan) and ns.ProfTips and ns.ProfTips.Route) then return nil end
   for prof in pairs(c.plan) do
     if not (c.professions or {})[prof] then
-      local ok, route = pcall(ns.ProfTips.Route, prof, 1, 300)
+      local ok, route = pcall(ns.ProfTips.Route, prof, 1, (ns.ProfTips.OWN or {})[prof] or 300)
       local n = 0
       for _, seg in ipairs(ok and route or {}) do
         local q = seg.mats and seg.mats[itemID]

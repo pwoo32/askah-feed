@@ -751,7 +751,7 @@ local live = CreateFrame("Frame")
 for _, ev in ipairs({
   "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
   "PLAYER_MONEY", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED", "ENCOUNTER_END", "UNIT_INVENTORY_CHANGED",
-  "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "PLAYER_LOGOUT",
+  "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "PLAYER_LOGOUT",
   "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "UPDATE_FACTION",
 }) do
   pcall(live.RegisterEvent, live, ev)
@@ -766,8 +766,14 @@ live:SetScript("OnEvent", function(_, event, arg1)
     end
     return
   end
-  if event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
-    Data.SnapshotBank(event == "BANKFRAME_OPENED")
+  -- Read the bank only while it's open: away from it the game reports the
+  -- bank as empty (Dec 10: a slot change away from the bank saved only the
+  -- keyring, so AskAH thought the bank held nothing).
+  if event == "BANKFRAME_CLOSED" then
+    live.bankOpen = nil
+  elseif event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
+    if event == "BANKFRAME_OPENED" then live.bankOpen = true end
+    if live.bankOpen then Data.SnapshotBank(event == "BANKFRAME_OPENED") end
   elseif event == "PLAYER_LOGOUT" then
     -- the game reports empty bags/zero stats while logging out: don't save that
     return

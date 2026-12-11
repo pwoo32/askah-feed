@@ -1,50 +1,92 @@
 # askah-feed
 
-Also holds the addon source (`addons/`) and `AGENTS.md`, the handoff for coding
-agents such as Codex: start there.
+The owner's **WoW: Forever** addons and the cloud feed that keeps them supplied
+with auction house and game data.
 
-Runs the AskAH auction house feed on GitHub every 5 minutes, so prices, sell
-rates and "did my auction sell?" keep updating while your PC is off.
+- **Coding agents (Codex, Claude): read [`AGENTS.md`](AGENTS.md) first.** It has
+  the owner's preferences, how the project is run, where every piece of data
+  lives, Forever pitfalls, and the current open items.
+- **APIs, data access and credentials:** [`docs/API.md`](docs/API.md).
 
-## How it fits together
+## What's here
 
-- **`.github/workflows/feed.yml`** runs `AskAH/Feed/AskAHFeed.ps1` (auction
-  snapshots, sell rates, your auctions) and then `AskStatic.ps1` (Blizzard game
-  data) every 5 minutes (`.github/feed-once.sh` is one pass). Each run does
-  passes for about 5.5 hours, then starts the next run itself, because
-  GitHub's cron schedule is unreliable; a 3-hourly cron restarts the chain if
-  it ever breaks. To stop it: cancel the running run, or disable the workflow. Your Blizzard API keys come from the repo secrets
-  `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET`.
-- **`data` branch**: what the feed writes (`FeedData.lua`, `BlizzData.lua`,
-  `BlizzQuests.lua`), its tracking state (`state/`, `static/`) and `feed.log`.
-  It is replaced every run, so it never builds up history. A run that finds
-  nothing new from Blizzard doesn't publish.
-- **`pc` branch**: `mine.lua`, which your PC uploads: your house group, realm and
-  the auction IDs of your own listings, taken from AskAH's SavedVariables.
-- **`pc/`**: the scripts for your PC. They go in `Interface\AddOns\AskAH\Feed`.
-  `Sync.ps1` downloads the newest files and uploads your auctions, hidden, every
-  5 minutes and at logon (`Install-Sync.cmd`).
+| Path | What |
+|---|---|
+| `addons/AskAH/` | **AskAH** (`/askah`): item tooltips with AH price, auction-or-vendor advice and upgrade scoring for your spec; deals window; sales and deposits; Guide tab (gold, leveling, Prot BiS, Commerce Authority); Full guide window with every profession route and an AH shopping list that buys for you |
+| `addons/AskQuest/` | **AskQuest** (`/aq`): best/most XP/most gold quests anywhere, reward and worth-it panels, quest chains, coordinates, boat docks; **Road to 60** (`/aq 60`, `/aq next`, `/aqcheck`) with step-by-step walkthroughs; Alterac Valley step-by-step guide, plan and tracker (`/aq av`) |
+| `addons/!QuietErrors/` | Keeps Lua errors in a list (`/errors`) instead of popping up |
+| `notes/` | Plans and decisions: Prot BiS, Tailoring to Mooncloth, AV farm, Forever balance log, taint lessons |
+| `tools/road-to-60/` | Generates AskQuest's `Route.lua` and the Road to 60 doc from Questie's Forever database |
+| `research/` | Early quest XP/gold research (superseded by the live data) |
+| `docs/API.md` | Blizzard API, data branch URLs, credentials, running the feed |
+| `AskAH/Feed/`, `AskQuest/QuestData.lua` | The feed scripts the cloud runs (keep `AskStatic.ps1` identical to `addons/AskAH/Feed/AskStatic.ps1`) |
+| `.github/workflows/feed.yml`, `.github/feed-once.sh` | The cloud feed |
+| `pc/` | Sync scripts for the PC (same as `addons/AskAH/Feed/`) |
 
-WoW can't reach the internet, so in game you still `/reload` (or log in) to load
-what the sync downloaded.
+Current versions: AskAH 0.19.3, AskQuest 0.9.2 (Dec 11, 2026).
 
-## Settings (Settings > Secrets and variables > Actions)
+## Install
+
+1. Copy `addons/AskAH` and `addons/AskQuest` into
+   `World of Warcraft\_forever_\Interface\AddOns\` (each folder must hold its
+   `.toc` directly). Optional: `addons/!QuietErrors`.
+2. Restart the game (new files and `.toc` changes need a full restart;
+   later Lua changes load with `/reload`).
+3. For live prices, run `AddOns\AskAH\Feed\Install-Sync.cmd` once (see below).
+   In game: `/askah`, `/askah help`, `/aq`, `/aq 60`.
+
+Optional addons they work with: Questie and QuestieDB (strongly recommended:
+quest data, givers, coordinates), TomTom, Pawn, AskMrRobot, Bagnon.
+
+## How the data flows
+
+```
+Blizzard Game Data API (Forever namespaces)
+        |  every 5 min, GitHub Actions (feed.yml -> feed-once.sh)
+        v
+  data branch: FeedData.lua, BlizzData.lua, BlizzQuests.lua, static/, state/, feed.log
+        |  every 5 min, Sync.ps1 on the PC (Install-Sync.cmd)
+        v
+  Interface\AddOns\AskAH\ and \AskQuest\   ->  /reload in game
+```
+
+- **`AskAHFeed.ps1`**: auction snapshots for your house group (prices,
+  listings, sell rates, sales by hour, "did my auction sell").
+- **`AskStatic.ps1`**: Blizzard game data when the build changes (items,
+  vendor prices, gear stats and effect text, item sets, recipes, quest
+  rewards), with Classic Era data only as a fallback.
+- **`pc` branch**: `mine.lua`, uploaded by `Sync.ps1`: your house group, realm
+  and your own auction IDs (from AskAH's SavedVariables), so the feed can tell
+  you what sold.
+- The game can't reach the internet, so data loads only on `/reload` or login.
+
+Anyone can read the published data without a key:
+`https://raw.githubusercontent.com/pwoo32/askah-feed/data/FeedData.lua`
+(also `BlizzData.lua`, `BlizzQuests.lua`, `feed.log`).
+
+## Settings (GitHub: Settings > Secrets and variables > Actions)
 
 | Name | Kind | What |
 |---|---|---|
 | `BLIZZARD_CLIENT_ID` | secret | from https://develop.battle.net/access/clients |
 | `BLIZZARD_CLIENT_SECRET` | secret | same |
 | `REGION` | variable (optional) | `us` (default), `eu`, `kr`, `tw` |
-| `FEED_GROUP` | variable (optional) | your house group, if AskAH can't work it out |
+| `FEED_GROUP` | variable (optional) | your house group, if AskAH can't work it out (yours is 5) |
 | `TZ` | variable (optional) | time zone for sales by hour, default `America/New_York` |
 
-## Handy
+On the PC, `AddOns\AskAH\Feed\config.json` holds the same Blizzard client
+for the local scripts, and `sync.json` holds a fine-grained GitHub token
+(Contents read/write on this repo only) for uploading your auctions. Both stay
+on the PC and are git-ignored.
 
-- Actions tab > AH feed > Run workflow: run it now (tick the box to re-download
-  all game data).
-- `feed.log` on the `data` branch says what each run did.
-- GitHub turns off schedules in public repos after 60 days without commits; the
-  feed's own commits count, but if it ever stops, re-enable it in the Actions tab.
-- Updating the scripts: copy new `AskAHFeed.ps1` / `AskStatic.ps1` into
-  `AskAH/Feed/` here, and `QuestData.lua` into `AskQuest/` when AskQuest's quest
-  list changes.
+## Running and checking the feed
+
+- Actions tab > **AH feed** > Run workflow: run it now (tick the box to
+  re-download all game data).
+- `feed.log` on the `data` branch says what each pass did.
+- Each run loops for about 5.5 hours, then starts the next run itself; a
+  3-hourly cron restarts the chain if it breaks. To stop: cancel the running
+  run or disable the workflow.
+- GitHub turns off schedules in public repos after 60 days without commits;
+  the feed's own commits count, but if it stops, re-enable it in the Actions tab.
+- On the PC: `Feed\sync.log` shows downloads; `Remove-Sync.cmd` stops syncing.
