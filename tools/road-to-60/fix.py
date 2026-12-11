@@ -1,6 +1,6 @@
 # Post-pass: make the route obey Forever's quest DB. Exec'd after route.py.
 import sys; sys.path.insert(0,'/home/user/qdb')
-from qlib import Q, DONE, valid, reach, pre_any, pre_all, qn, BL, PH
+from qlib import Q, DONE, valid, reach, has_skill, skill_req, SKILL_NAMES, alliance, pre_any, pre_all, qn, BL, PH
 FIXLOG=[]
 def _pos():
     p={}
@@ -8,9 +8,19 @@ def _pos():
         for si,s in enumerate(P['steps']):
             for k,q in enumerate(s['q']): p.setdefault(q,(pi,si,k))
     return p
-def _ok(p,pos,here): return p in DONE or (p in pos and pos[p]<here)
+def _last():
+    l={}
+    for pi,P in enumerate(PHASES):
+        for si,s in enumerate(P['steps']):
+            for k,q in enumerate(s['q']): l[q]=(pi,si,k)
+    return l
+def _ok(p,pos,here):
+    # the prerequisite must be finished (its last listing) no later than this spot
+    if p in DONE: return True
+    l=_LAST.get(p)
+    return l is not None and (l[:2]<here[:2] or (l[:2]==here[:2] and pos.get(p,l)<here))
 for it in range(3000):
-    changed=False; pos=_pos()
+    changed=False; pos=_pos(); _LAST=_last()
     for pi,P in enumerate(PHASES):
         for si,s in enumerate(P['steps']):
             if s.get('locked'): continue
@@ -23,7 +33,7 @@ for it in range(3000):
                     import re as _re
                     m=_re.search(r'replaced by (\d+)',BL.get(q,''))
                     if m and valid(int(m.group(1))): s['q'].append(int(m.group(1)))
-                    FIXLOG.append(f"dropped {q} {qn(q)} ({'blacklisted' if q in BL else 'not released' if PH.get(q,0)>=3 else 'wrong faction/class' if not valid(q) else 'its prerequisite is not available to an Alliance warrior'})")
+                    FIXLOG.append(f"dropped {q} {qn(q)} ({'blacklisted' if q in BL else 'not released' if PH.get(q,0)>=3 else ('needs '+SKILL_NAMES.get(skill_req(q)[0],'a profession')+' '+str(skill_req(q)[1])) if not has_skill(q) else 'wrong faction/class' if not valid(q) else 'its prerequisite is not available to an Alliance warrior'})")
                     changed=True; break
                 need=[]
                 pa=pre_any(q)
@@ -42,9 +52,9 @@ for it in range(3000):
                     changed=True; break
                 if not need: continue
                 for p in need:
-                    if p in pos:   # later in route: move q right after it
+                    if p in pos:   # finished later in the route: move q right after where it is finished
                         s['q'].remove(q)
-                        tp,ts,tk=pos[p]; T=PHASES[tp]['steps'][ts]['q']
+                        tp,ts,tk=_LAST[p]; T=PHASES[tp]['steps'][ts]['q']
                         T.insert(T.index(p)+1,q)
                         FIXLOG.append(f"moved {q} {qn(q)} after {p} {qn(p)} ({PHASES[tp]['steps'][ts]['id']})")
                     else:
@@ -55,6 +65,10 @@ for it in range(3000):
             if changed: break
         if changed: break
     if not changed: break
+
+for P in PHASES:
+    for s in P['steps']:
+        s['q']=list(dict.fromkeys(s['q']))
 
 # ---- per-quest facts from QuestieDB, and "picked up elsewhere" notes
 from qlib import N, nm, starters, enders
@@ -82,7 +96,16 @@ for P in PHASES:
             if q in QI or q not in Q: continue
             S=Q[q]['S']
             gi=giver_info(q)
-            QI[q]=dict(name=S[1].decode(), req=S.get(4) or 0, lvl=S.get(5) or 0, givers=gi,
+            en=[]
+            for k,n in enders(Q[q]):
+                if k!='npc': en.append(('obj',n,None,None,None,None)); continue
+                sp=N.get(n,{}).get('7') or {}; best=None
+                for area,pts in sp.items():
+                    for x,y in pts:
+                        if x>0 and area in AREA2UI: best=(AREA2UI[area],x,y); break
+                    if best: break
+                en.append(('npc',n,nm(n),*(best or (None,None,None))))
+            QI[q]=dict(name=S[1].decode(), req=S.get(4) or 0, lvl=S.get(5) or 0, givers=gi, enders=en,
                        pany=[p for p in pre_any(q) if valid(p) or p in DONE], pall=pre_all(q))
 import math
 _first=_pos()
@@ -103,3 +126,14 @@ for pi,P in enumerate(PHASES):
             x=g[0]
             far.append(f"{QI[q]['name']} ({x[2]}, {MAPS.get(x[3], 'map '+str(x[3]))} {x[4]:.1f}, {x[5]:.1f})")
         if far: s['also']="Givers away from this spot: "+"; ".join(far)+"."
+
+# Step texts that still name a quest the route dropped: these must be rewritten by hand.
+TEXT_PROBLEMS=[]
+for P in PHASES:
+    for s in P['steps']:
+        for d in s.get('dropped', []):
+            n=qn(d)
+            for P2 in PHASES:
+                for s2 in P2['steps']:
+                    if n in s2['text'] or n in s2['title']:
+                        TEXT_PROBLEMS.append(f"{s2['id']} mentions dropped quest {n}")

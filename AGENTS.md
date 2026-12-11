@@ -3,7 +3,7 @@
 This repo holds the owner's own World of Warcraft **WoW: Forever** addons
 (AskAH, AskQuest, !QuietErrors) and the GitHub Actions auction-house feed that
 keeps AskAH's prices current. Claude normally works on it; Codex is the backup.
-Read this whole file before changing anything. Last updated 2026-12-10
+Read this whole file before changing anything. Last updated 2026-12-11
 (AskAH 0.19.3, AskQuest 0.9.1). Start with "Current state and open items".
 
 If you were opened in the PC's `Interface\AddOns` folder instead of the repo:
@@ -22,6 +22,46 @@ mirrors the `AskAH`, `AskQuest` and `!QuietErrors` folders here.
   pick accuracy over speed or convenience, and say what you picked.
 - Replies in plain, short sentences. Lead with the result. Give exact in-game
   steps (`/reload`, which command to type).
+
+## How this project is run (work the same way)
+
+Claude runs this project in parallel threads, one per task, and the owner
+wants Codex to follow the same process:
+
+1. **Look outside first.** Before building anything, search for outside data
+   sources, official or community APIs, existing addons, and the newest
+   WoW: Forever info (hotfixes land almost daily). If a better option exists,
+   tell the owner up front, even if it needs setup from them (example:
+   Nauticus for boat times instead of a home-grown timer; QuestieDB read live
+   instead of a bundled snapshot).
+2. **Forever data, never Classic.** See "How to verify a fact" below.
+3. **Check the real character before recommending.** Read the owner's
+   SavedVariables (`AskAH.lua`: class, level, professions and skill, rep,
+   gear, bags/bank, completed quests, AH prices) and confirm every
+   requirement (profession skill, reputation standing, level, class, quest
+   prerequisites) is met or say what's missing. Example: the Cenarion Herb
+   Bag needs Tailoring 230 and Friendly with Cenarion Circle; say both.
+4. **Guides are written for a child.** Step by step: "Go to X (zone x, y).
+   Talk to Y and accept A, B, C. Kill Z around (x, y) until you have N. Go
+   back to Y and turn in." Every guide exists both as a doc and inside the
+   addon (window + map pins), with the same content, ticking itself off
+   from the completed-quest list.
+5. **Test what you can, and say plainly what wasn't tested.** Compile every
+   changed Lua file under Lua 5.1 (`loadstring`), run logic with stubs or a
+   simulator where possible, and state "not tested in the real game" when
+   that's true. Ask the owner to `/reload` and report errors (`/errors`,
+   BugSack) or `/aqcheck` entries.
+6. **Install, then report.** Copy changed files to the PC AddOns folder
+   (check the file's modified time first so you don't overwrite another
+   agent's change), bump the `.toc` version, then reply with the version and
+   what to type in game.
+7. **Short, outcome-first replies.** First line: what changed or the answer.
+   Then only what the owner needs to know or do. No walls of text.
+8. **Ask before anything that can't be undone:** merging PRs, closing PRs,
+   deleting files, changing the live feed. Opening a PR, editing files on a
+   branch and installing an addon update (with a backup) are fine.
+9. **Keep notes.** Plans and decisions go in `notes/` (and the project
+   files); hotfix-driven weight changes go in `notes/forever-balance-log.md`.
 
 ## Standing rule from the owner
 
@@ -105,7 +145,13 @@ match tracker), `Hooks.lua`, `UI.lua`,
 addon behind "action blocked" errors).
 
 ### Road to 60 (`/aq 60`, `/aq next`, `/aqcheck`)
-A 56-60 route for an Alliance Prot Warrior: Hyjal, every dungeon quest,
+The window was redesigned on Dec 10: phases and steps on the left, the
+selected step on the right with why it's in the route and a **"Do this, in
+order"** walkthrough (accept these quests from this NPC at x, y; kill these
+mobs / click this object / loot this item around x, y; turn in here). The
+line you're on is gold with ">>"; lines tick as you accept, complete and turn
+in quests; clicking a line pins it on the map or opens it in Questie. A
+56-60 route for an Alliance Prot Warrior: Hyjal, every dungeon quest,
 keys and attunements (UBRS, Onyxia, Scholomance, Barrow Deeps), Tier 0.5 and
 the raids that opened Dec 9. Steps tick from the completed-quest list.
 `/aqcheck` lists quest givers who didn't offer a quest the route expected
@@ -115,8 +161,14 @@ step data; `fix.py` orders prerequisites; `lua.py` writes the Lua table;
 `md.py` the doc; `audit.py` checks against Questie's blacklist and Forever
 content phases). The scripts read the Questie addon's Forever database files
 from a copy of the PC's `Interface\AddOns\Questie\Database\` (paths at the
-top of `qlib.py`/`audit.py`; point them at your copy). Edit `route.py`, then
-regenerate; don't hand-edit the big table in Route.lua.
+top of `qlib.py`/`audit.py`; point them at your copy). `walk.py` builds the
+"Do this, in order" lines, `why.py` holds each step's reason, `tab.py` writes
+the doc's step-by-step tab, `route_head.lua`/`route_tail.lua` wrap the data
+(the tail is the window code). **Not included:** the pickled QuestieDB
+caches the scripts load (`qdb.pkl`, `items.pkl`) and `done.txt` (completed
+quest IDs from SavedVariables). Rebuild them from the Questie/QuestieDB
+Forever database files and `AskQuestDB` before running. Edit `route.py`,
+then regenerate; don't hand-edit the big table in Route.lua.
 
 ### !QuietErrors (`/errors`)
 Replaces the Lua error handler and keeps errors in a list instead of popping
@@ -144,6 +196,29 @@ them up. Touches no Blizzard frame.
 4. Addons can't use the network. New data loads in game only on `/reload` or login.
 
 Scripts must run in both Windows PowerShell 5.1 (PC) and `pwsh` on Linux (Actions).
+
+## Data inventory (where every piece of data lives)
+
+| Data | Where | Made by / refreshed |
+|---|---|---|
+| AH prices, sell rates, "did it sell" | `FeedData.lua` on the `data` branch, synced to `AskAH\FeedData.lua` on the PC | Cloud feed, every 5 min (Blizzard `dynamic-forever` auctions) |
+| Items, vendor prices, gear stats, effect text, item sets, recipes | `BlizzData.lua` (`data` branch -> PC); cache JSON in `data:static/` | `AskStatic.ps1` when Blizzard's build changes; Classic Era fallback for items Forever lacks |
+| Quest gold/XP/rewards (Blizzard) | `BlizzQuests.lua` (`data` branch -> PC `AskQuest\`) | `AskStatic.ps1`, daily refresh |
+| Quest list, levels, zones, popularity | `addons/AskQuest/QuestData.lua` (generated, don't edit) | QuestieDB Forever + cMaNGOS gold; `Live.lua` adds new quests from the installed QuestieDB at load |
+| Quest objectives | `addons/AskQuest/Objectives.lua` (generated) | QuestieDB Forever + cMaNGOS |
+| Road to 60 steps and walkthroughs | `addons/AskQuest/Route.lua` (generated) | `tools/road-to-60/` from Questie's Forever DB |
+| Forever hotfix overrides for quests | `addons/AskQuest/Forever.lua` | Hand-kept from Blizzard hotfix notes |
+| Stat weights | `addons/AskAH/Tooltip.lua`, `addons/AskQuest/Reward.lua` (`Weights`) | Hand-kept; log in `notes/forever-balance-log.md` |
+| Item-set bonuses the API lacks | `FALLBACK_SETS` in `Effects.lua` | Hand-kept from outof.games Forever pages |
+| Profession routes, trainers, recipe sources | `addons/AskAH/Guides.lua`, `ProfTips.lua` | Guide sites cut to Forever-checked steps; see `notes/tailoring-to-mooncloth.md` |
+| Gold/leveling guide text, Commerce Authority | `addons/AskAH/Knowledge.lua` | Hand-kept, sources in the file header |
+| Prot BiS | `addons/AskAH/BiS.lua`, `notes/prot-bis-plan.md` | Consensus of 7 Forever BiS lists, Dec 10 |
+| AV plan | `addons/AskQuest/AV.lua`, `notes/av-farm-plan.md` | Hotfix notes + player reports; tracker records real numbers |
+| Quest XP/gold table (early research) | `research/quest-rewards/alliance-quest-rewards.csv` | Nov 17 snapshot, superseded by QuestData/BlizzQuests |
+| The owner's character | SavedVariables `AskAH.lua` (`AskAHDB.chars`), `AskQuest.lua` | Written by WoW on `/reload`/logout; read-only for you |
+
+Every source file has a header comment naming its sources and the date
+they were read. Keep that up when you change data.
 
 ## WoW: Forever specifics and pitfalls learned
 
@@ -249,7 +324,11 @@ Several agents (Claude threads, Codex) and the owner may touch the same files.
   AH shopping list, BiS list, sell-advice fixes, Tailoring route rebuilt for
   Forever, built-in bonuses for item sets the API lacks), AskQuest 0.9.1
   (Road to 60, `/aqcheck`, AV plan and tracker).
-- **Boat and zeppelin timers (not started in code).** Plan: the owner
+- **Road to 60 walkthroughs** were tested in a simulator only (236 quests,
+  no audit issues), not yet in the real game. Fix wrong lines from the
+  owner's reports or `/aqcheck`.
+- **Boat and zeppelin timers (not started in code; Nauticus not installed
+  as of 2026-12-11 04:20 UTC).** Plan: the owner
   installs *Nauticus Classic Resurrected* (CurseForge); then read its files
   in the AddOns folder and feed its live arrive/leave times into
   AskQuest's `Transport.lua` dock markers and banner. Check whether it's

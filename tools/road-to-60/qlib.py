@@ -22,11 +22,22 @@ def alliance(r):
     if r & (1<<32): return True          # Forever's Alliance flag
     if r & (1<<33): return False         # Forever's Horde flag
     return (r & 0xFFFFFFFF) & 77 != 0
+# Richard's professions (AskAH saved data, Dec 10): skill line id -> skill
+SKILLS = {185: 300, 356: 164, 197: 232, 129: 300, 171: 291}
+SKILL_NAMES = {164: 'Blacksmithing', 165: 'Leatherworking', 171: 'Alchemy', 182: 'Herbalism', 185: 'Cooking', 186: 'Mining',
+               197: 'Tailoring', 202: 'Engineering', 333: 'Enchanting', 356: 'Fishing', 393: 'Skinning', 129: 'First Aid', 755: 'Jewelcrafting'}
+def skill_req(q):
+    r = Q.get(q, {}).get('18')
+    return (r[0], r[1]) if r else None
+def has_skill(q):
+    r = skill_req(q)
+    return r is None or r[0] in SKILLS
 def valid(q):
     d=Q.get(q)
     if not d or q in BL or PH.get(q,0)>=3: return False
     S=d['S']; r=S.get(6); c=S.get(7)
     if not alliance(r): return False
+    if not has_skill(q): return False
     if c and not c&1: return False
     return True
 def starters(d):

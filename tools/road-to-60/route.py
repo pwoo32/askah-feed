@@ -81,10 +81,6 @@ step(id="ws3", title="Everlook pickups", tag="XP",
           "Nami's Crate Expectations and Innkeeper Vizzie's Unfrozen Deliveries are NOT offered yet: they unlock from Hyjal quests, and the route picks them up there.",
      q=[3783, 92859], at=(1452, 60.9, 37.6, "Umi Rumplesnicker"),
      warn="What Shroud of the Winter Wilds does was not described by any guide checked.")
-step(id="ws4", title="Lorax's Tale (for The Demon Forge in UBRS)", tag="XP",
-     text="Lorax (63.8, 73.8) south of Everlook. Short detour; it unlocks The Demon Forge (8,300 XP) for UBRS.",
-     q=[5126], at=(1452, 63.8, 73.8, "Lorax"))
-
 # ---------------------------------------------------------------- 4 Hyjal
 phase("hyjal", "Mount Hyjal", "56-59",
       "Hyjal is Forever's 55-60 zone and the fastest XP you have: about 120 quests you haven't done, worth about 450,000 XP (you need about 795,000 for 56 to 60). "
@@ -167,8 +163,8 @@ step(id="brs4", title="Seal of Ascension part 2: Emberstrife", tag="KEY", where=
      warn="ConquestCapped says the final Seal item is missing from Forever's game data and Blizzard hasn't said if the door still needs it. Get one anyway, or group with someone who has it.")
 step(id="brs5", title="UBRS run: Drakefire Amulet and the Drakkisath quests", tag="ATTUNE",
      text="Kill General Drakkisath, loot the Blood of the Black Dragon Champion, and turn in Drakefire Amulet at Haleh (Winterspring 54.6, 51.2). "
-          "Also General Drakkisath's Demise (Maxwell), Egg Freezing / Egg Collection (Rookery), Doomrigger's Clasp, The Demon Forge (kill Goraluk Anvilcrack), "
-          "Pip Quickwit, At Your Service! (Pip Quickwit inside UBRS; skin The Beast), The Matron Protectorate (Awbee), Put Her Down (Halycon), Kibler's Exotic Pets (worg pup).",
+          "Also General Drakkisath's Demise (Maxwell), Egg Freezing / Egg Collection (Rookery), Doomrigger's Clasp, "
+          "Pip Quickwit, At Your Service! (Pip inside UBRS sends you to Malyfous Darkhammer in Everlook), The Matron Protectorate (Awbee), Put Her Down (Halycon), Kibler's Exotic Pets (worg pup).",
      q=[4701, 4729, 6502, 5102, 4734, 4735, 4764, 5127, 5047, 5160], at=(1452, 54.6, 51.2, "Haleh"))
 step(id="brs6", title="Blackrock Spire drops", tag="BIS",
      text="Spaulders of Valor (Warchief Rend), Breastplate of Valor (Drakkisath), Handcrafted Mastersmith Leggings (Goraluk Anvilcrack), Bracers of Valor (LBRS/UBRS trash). "
@@ -236,13 +232,13 @@ step(id="av", title="Alterac Valley quests at 58 (/aq av)", tag="XP",
      text="Pick up the Stormpike quests at the AV entrance and in Dun Baldar; each objective quest is 6,600 XP and The Battle of Alterac 9,950. "
           "Queue while you do Plaguelands quests. Exalted gets you The Immovable Object and Don Julio's Band (BiS).")
 step(id="t05a", title="Tier 0.5 part 1: Deliana and Mux (Ironforge 43.6, 52.7; Gadgetzan)", tag="BIS",
-     text="Deliana first offers An Earnest Proposition (Forever's warrior version): bring her the items it asks for. Then A Supernatural Device sends you to Mux Manascrambler in Gadgetzan (52.5, 27.2): "
-          "The Ectoplasmic Distiller, Hunting for Ectoplasm, A Portable Power Source, A Shifty Merchant, then Return to Deliana and Just Compensation (Bracers of Valor in, Wristguards of Heroism out).",
+     text="Deliana first offers An Earnest Proposition (Forever's warrior version): 15 Winterspring Blood Samples, 20 gold and a set of Bracers of Valor. Then A Supernatural Device sends you to Mux Manascrambler in Gadgetzan (52.5, 27.2): "
+          "The Ectoplasmic Distiller, Hunting for Ectoplasm, A Portable Power Source, A Shifty Merchant, then Return to Deliana and Just Compensation (bring a Belt of Valor and Gauntlets of Valor).",
      q=[84154, 8922, 8921, 8924, 8925, 8928, 8977, 84170], at=(1455, 43.6, 52.7, "Deliana"))
 step(id="t05b", title="Tier 0.5 part 2: Anthion and the 45-minute Baron", tag="BIS",
      text="In Search of Anthion (Anthion Harmon, EPL 26.1, 11.3, outside Stratholme), Dead Man's Plea (kill Baron Rivendare within 45 minutes to save Ysida), Proof of Life, "
           "Anthion's Strange Request, then Falrin Treeshaper in Dire Maul (Anthion's Old Friend, Falrin's Vendetta, The Instigator's Enchantment), The Challenge (BRD arena), "
-          "then Anthion gives Anthion's Parting Words (warrior version), turned in at Deliana.",
+          "then Anthion gives Anthion's Parting Words (warrior version): bring Boots, Legplates and Spaulders of Valor to Deliana.",
      q=[8929, 8945, 8946, 8947, 8948, 8949, 8950, 9015, 84186], at=(1423, 26.1, 11.3, "Anthion Harmon"))
 step(id="t05c", title="Tier 0.5 part 3: Bodley and Lord Valthalak", tag="BIS", where="Bodley, Blackrock Mountain",
      text="Bodley's Unfortunate Fate (Deliana sends you; you need Mux's Extra-Dimensional Ghost Revealer to see Bodley in Blackrock Mountain), Three Kings of Flame (Incendius, Theldren, Pyroguard Emberseer), "
@@ -255,12 +251,11 @@ phase("raid", "Level 60: raids and weeklies", "60",
       "Three raids opened on Dec 9, 2026: Onyxia's Lair (attunement needed), Hyjal Summit (none) and Barrow Deeps (none to enter; a brooch for the last wing).")
 step(id="r1", title="Onyxia's Lair", tag="RAID", where="Wyrmbog, Dustwallow Marsh",
      text="Carry the Drakefire Amulet (bags are enough, it doesn't need to be worn). Each character needs its own; there is no Chipped Drakefire shortcut in Forever. "
-          "Entrance: Wyrmbog, Dustwallow Marsh. BiS: Helm of Wrath, Eskhandar's Collar, Ring of Binding, Vis'kag.",
-     q=[6502])
+          "Entrance: Wyrmbog, Dustwallow Marsh. BiS: Helm of Wrath, Eskhandar's Collar, Ring of Binding, Vis'kag.")
 step(id="r2", title="Barrow Deeps (10 players)", tag="RAID", where="Mount Hyjal, Winterspring or Blackmaw Hold entrance",
      text="No attunement. The first five bosses each drop a Brooch of the Wardens shard; combine them into a Corrupted Gemstone, which starts Secret of the Barrow Deeps (Thera Duskwhisper, Winterspring). "
           "The reforged brooch opens the Vord'anaar Prison wing and needs reputation with The Watchers (Eyes of the Watchers in Hyjal helps). Entrances: Mount Hyjal, Winterspring, Blackmaw Hold.",
-     q=[90865], warn="No source states the Watchers standing needed, or whether one brooch covers the whole group.")
+     warn="No source states the Watchers standing needed, or whether one brooch covers the whole group.")
 step(id="r3", title="Hyjal Summit (20 players)", tag="RAID",
      text="No attunement. Entrance at the Summit of Eternity near Nordrassil.")
 step(id="r4", title="Weekly: Samy in Booty Bay", tag="XP",
