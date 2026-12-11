@@ -20,7 +20,7 @@ local SAFE_AT = 21 * 60      -- one minute of slack, Blizzard doesn't say when t
 local PREP = 120             -- Classic AV preparation phase
 
 AV.PLAN = {
-  "|cffffd200Goal|r: Stormpike Guard reputation per hour (Exalted = 42,000 from Neutral). AV is not the best honor map; it is the only source of AV marks (PvP helm, Stormpike gear).",
+  "|cffffd200Goal|r: Stormpike Guard reputation per hour (Exalted = 42,000 from Neutral). AV is not the best honor map; it is the only source of Stormpike rep (The Immovable Object).",
   "",
   "|cffffd200Why games should last 20 minutes|r (Nov 25 hotfixes)",
   "  - Killing the General now gives little rep and honor. Towers, graveyards, mines, Lieutenants and NPC kills give more.",
@@ -29,8 +29,10 @@ AV.PLAN = {
   "  - Players report: 19 min loss 809 rep, 29 min win 1,102 rep, 15 min rush ~400. Long wins pay best.",
   "",
   "|cffffd200Before your first game (once)|r",
-  "  - Pick up every Stormpike quest at the AV entrance in Alterac Mountains and inside Dun Baldar: Proving Grounds, the Lt. Haggerdin insignia chain, Towers and Bunkers, The Graveyards of Alterac, Capture a Mine, Empty Stables, Crystal Cluster.",
-  "  - At 58: The Battle of Alterac (Prospector Stonehewer, kill Drek'Thar) then Hero of the Stormpike for a free weapon.",
+  "  - Pick up every Stormpike quest at the AV entrance in Alterac Mountains and inside Dun Baldar: Proving Grounds, the Lt. Haggerdin insignia chain, Towers and Bunkers, The Graveyards of Alterac, Capture a Mine (but take Capture a Mine only after The Quartermaster). /aq av lists them in order.",
+  "  - They give XP on Forever: Towers and Bunkers, Graveyards, Capture a Mine, Proving Grounds and each insignia upgrade 6,600 XP; first 20 Armor Scraps 6,600 XP.",
+  "  - At 58: The Battle of Alterac (Prospector Stonehewer, kill Drek'Thar, 9,950 XP) then Hero of the Stormpike for a free weapon.",
+  "  - Skip repeatable item turn-ins (crystals, supplies, stables): Forever's data gives them no XP and no Stormpike rep.",
   "  - Legacy: put points in Diplomat (up to +10% rep at 5/5) if you have them.",
   "  - Queue at a capital battlemaster or the AV entrance (no remote queue in Forever), then leave and keep questing while you wait (8-15 min queues).",
   "",
@@ -49,19 +51,18 @@ AV.PLAN = {
   "  - Offense tank for Galvangar, Lieutenants, Snivvle and one Warmaster. Shield Wall and Last Stand for the General.",
   "  - In player fights: Shield Bash casters, Intimidating Shout packs, Hamstring runners. Stay with healers.",
   "",
-  "|cffffd200Rewards, in this order|r (marks are also spent on gear: keep ~25 before turning any in)",
-  "  - Friendly 3,000: Stormpike Battle Tabard.",
-  "  - Honored 9,000: Stormpike Plate Girdle, Soldier's Pendant, Soldier's Cloak (1 mark each in Classic).",
-  "  - Revered 21,000: Stormstrike Hammer (1H mace, 3 marks).",
-  "  - Exalted 42,000: The Immovable Object (shield, 3 marks), Don Julio's Band, Stormpike Battle Charger.",
-  "  - AV marks also buy the PvP helm (15 AV marks + 9,000 honor, level 55) at Captain Dirgehammer, Stormwind.",
+  "|cffffd200Rewards|r (gold only in Forever, no marks; Thanthaldis Snowgleam at the AV entrance)",
+  "  - Friendly 3,000: Stormpike Battle Tabard (1g).",
+  "  - Honored 9,000: Stormpike Plate Girdle (4.7g), Soldier's Pendant (7.2g), Soldier's Cloak (7.5g).",
+  "  - Revered 21,000: Stormstrike Hammer (32g).",
+  "  - Exalted 42,000: The Immovable Object (80g), Don Julio's Band (76g), Stormpike Battle Charger (200g outside, 800g inside AV).",
   "  - Spare marks: Remember Alterac Valley! (3 marks = 150 rep first time, 100 after).",
   "",
   "|cffffd200Expected time|r: ~1,000-1,100 rep per 25-30 min game. With a 10 min queue ~1,500 rep/hour,",
   "  so Honored ~6h, Revered ~13h, Exalted ~26h (about 38 games). Faster if you quest while queued.",
   "",
-  "|cffffd200Not confirmed for Forever|r: exact rep per objective, one-time quest rep (sources say 100 to 500),",
-  "  mark prices on Stormpike gear, and whether AV kills give XP. /aq av stats shows your own measured numbers.",
+  "|cffffd200Not confirmed for Forever|r: exact rep per objective",
+  "  and whether AV kills give XP. /aq av stats shows your own measured numbers.",
 }
 
 -- -------------------------------------------------------------------------
@@ -116,6 +117,25 @@ local function FactionStanding(name)
   return nil
 end
 
+function AV.Rep()
+  local v = FactionStanding(RepFaction())
+  return v or 0
+end
+
+-- Average rep per recorded match, and how many matches.
+function AV.AvgRep()
+  local m = DB().matches
+  if not m or #m == 0 then return nil, 0 end
+  local rep = 0
+  for _, r in ipairs(m) do rep = rep + (r.rep or 0) end
+  return rep / #m, #m
+end
+
+local function OpenGuide()
+  if ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.av then ns.Route.Toggle("av") else AV.Toggle() end
+end
+AV.OpenGuide = OpenGuide
+
 local function XPNow() return UnitXP("player") or 0, UnitXPMax("player") or 0, UnitLevel("player") or 0 end
 
 -- -------------------------------------------------------------------------
@@ -169,7 +189,7 @@ local function EnsureBar()
     acc = 0
     f.text:SetText(BarText())
   end)
-  bar:SetScript("OnMouseUp", function(_, b) if b == "RightButton" then AV.Toggle() end end)
+  bar:SetScript("OnMouseUp", function(_, b) if b == "RightButton" then OpenGuide() end end)
   return bar
 end
 
@@ -324,5 +344,6 @@ function AV.Command(rest)
   if rest == "bar off" then DB().noBar = true; ShowBar(false); ns.Print("AV timer hidden. /aq av bar on brings it back.") return end
   if rest == "bar on" then DB().noBar = nil; ShowBar(cur ~= nil); ns.Print("AV timer on (shows inside Alterac Valley).") return end
   if rest == "reset" then DB().matches = {}; ns.Print("AV match log cleared.") return end
-  AV.Toggle()
+  if rest == "plan" then return AV.Toggle() end
+  OpenGuide()
 end

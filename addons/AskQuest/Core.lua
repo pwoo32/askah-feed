@@ -524,9 +524,10 @@ local HELP = {
     { "next", "print the next step of the Road to 60 and pin it on your map" },
   } },
   { "Alterac Valley", {
-    { "av", "the fastest Stormpike rep plan: route, your job, rewards, time to Exalted" },
+    { "av", "Fastest Stormpike Exalted: step-by-step window with coordinates, auto-ticks and a rep bar" },
+    { "av plan", "the old one-page AV plan text" },
     { "av stats", "your measured rep, honor and XP per match and per hour, and hours left to each standing" },
-    { "av bar on|off", "the in-match timer (says when it's safe to kill Drek'Thar); right-click it for the plan" },
+    { "av bar on|off", "the in-match timer (says when it's safe to kill Drek'Thar); right-click it for the guide" },
   } },
 }
 

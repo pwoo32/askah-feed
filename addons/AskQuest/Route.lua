@@ -17,11 +17,15 @@
 local _, ns = ...
 local R = {}
 ns.Route = R
+-- Several guides share this window: Road to 60 (R.PHASES/R.QI) and others added with R.Register (AVGuide.lua).
+R.GUIDES = {}
+local G -- the guide on show
+local allQI
 
 local MAPS = { [1434] = "Stranglethorn Vale", [1453] = "Stormwind", [1455] = "Ironforge", [1428] = "Burning Steppes",
   [1452] = "Winterspring", [2482] = "Mount Hyjal", [1422] = "Western Plaguelands", [1423] = "Eastern Plaguelands",
   [1446] = "Tanaris", [1449] = "Un'Goro Crater", [1444] = "Feralas", [1445] = "Dustwallow Marsh", [1447] = "Azshara",
-  [1416] = "Alterac Mountains", [1426] = "Dun Morogh", [1451] = "Silithus", [1443] = "Desolace", [1450] = "Moonglade" }
+  [1416] = "Alterac Mountains", [1459] = "Alterac Valley", [1426] = "Dun Morogh", [1451] = "Silithus", [1443] = "Desolace", [1450] = "Moonglade" }
 
 local XP_TO_NEXT = { [56] = 187900, [57] = 195000, [58] = 202300, [59] = 209800 }
 
@@ -343,12 +347,19 @@ R.QI = {
   [97010] = { name = "Blind Vengeance", req = 56, lvl = 59, why = "", what = "Climb to the top of the Horde Mage Tower and throw an Explosive Runeshard to signal for Maerion Thaelemaches to launch his attack on the demons.", enders = { { 267097, "Maerion Thaelemaches", 2482, 63.4, 26.1 } }, givers = { { 267097, "Maerion Thaelemaches", 2482, 63.4, 26.1 } }, pany = { 97009 }, pall = {  }, pnames = { [97009] = "Maerion's Misery" } },
   [99670] = { name = "Return to Jereman", req = 54, lvl = 60, why = "", what = "Return to Jereman at the Cradle of Tranquility.", enders = { { 267158, "Jereman", 2482, 41.1, 45.2 } }, givers = { { 40833, "Tiala Whitemane", 2482, 68.8, 50.6 } }, pany = { 92833 }, pall = {  }, pnames = { [92833] = "Ve'han's Fall" } },
 }
+R.GUIDES.road = { key = "road", title = "Road to 60", phases = R.PHASES, qi = R.QI }
+G = R.GUIDES.road
+function R.Register(g) R.GUIDES[g.key] = g; allQI = nil end
+
 local TAG = {
   ATTUNE = { "|cffc080ff", "Attunement" },
   KEY = { "|cffff9933", "Key" },
   BIS = { "|cff66b3ff", "BiS" },
   RAID = { "|cffff5555", "Raid" },
   XP = { "|cffffffff", nil },
+  PVP = { "|cff4da6ff", "Every game" },
+  REP = { "|cffffd200", "Reputation" },
+  AVQ = { "|cff33ff99", "Quest credit" },
 }
 
 -- -------------------------------------------------------------------------
@@ -360,11 +371,22 @@ local function DB()
   return AskQuestDB.route
 end
 
+local function QIof(id)
+  if G and G.qi and G.qi[id] then return G.qi[id] end
+  for _, g in pairs(R.GUIDES) do if g.qi and g.qi[id] then return g.qi[id] end end
+end
+function R.AllQI()
+  if allQI then return allQI end
+  allQI = {}
+  for _, g in pairs(R.GUIDES) do for id, qi in pairs(g.qi or {}) do allQI[id] = allQI[id] or qi end end
+  return allQI
+end
+
 local function QDone(id) return ns.IsDone and ns.IsDone(id) or false end
 local function QInLog(id) return ns.InLog and ns.InLog(id) or false end
 
 local function QName(id, step)
-  local qi = R.QI and R.QI[id]
+  local qi = QIof(id)
   if qi then return qi.name end
   local q = ns.quests and ns.quests[id]
   if q then return q[ns.F.NAME] end
@@ -372,8 +394,12 @@ local function QName(id, step)
 end
 
 local function QXP(id)
+  local own = G and G.key ~= "road" and G.qi and G.qi[id]
+  if own and (own.xp or 0) > 0 then return own.xp end
   local q = ns.quests and ns.quests[id]
-  return q and q[ns.F.XP] or 0
+  if q and (q[ns.F.XP] or 0) > 0 then return q[ns.F.XP] end
+  local qi = QIof(id)
+  return qi and qi.xp or 0
 end
 
 local function MapName(map)
@@ -387,7 +413,7 @@ end
 
 -- Prerequisites from Forever's quest DB: returns nil when unlocked, else the names still needed.
 local function Missing(id)
-  local qi = R.QI and R.QI[id]
+  local qi = QIof(id)
   if not qi then return nil end
   local need = {}
   if qi.pany and #qi.pany > 0 then
@@ -403,7 +429,7 @@ end
 R.Missing = Missing
 
 local function Giver(id)
-  local qi = R.QI and R.QI[id]
+  local qi = QIof(id)
   if not qi or not qi.givers then return nil end
   for _, g in ipairs(qi.givers) do
     if g[1] > 0 then return g end
@@ -421,6 +447,12 @@ end
 
 function R.StepDone(step)
   if DB().manual[step.id] then return true end
+  if step.every then return false end
+  if step.check then
+    local ok, v = pcall(step.check)
+    if ok and v then return true end
+    if not step.q or #step.q == 0 then return false end
+  end
   if not step.q or #step.q == 0 then return false end
   for _, id in ipairs(step.q) do
     -- a pickup step is finished once you hold its quests
@@ -440,7 +472,7 @@ end
 -- XP still on offer: every not-done quest counted once
 local function RouteXPLeft()
   local seen, xp = {}, 0
-  for _, p in ipairs(R.PHASES) do
+  for _, p in ipairs(G.phases) do
     for _, s in ipairs(p.steps) do
       for _, id in ipairs(s.q or {}) do
         if not seen[id] then
@@ -462,9 +494,9 @@ local function XPTo60()
 end
 
 function R.NextStep()
-  for pi, p in ipairs(R.PHASES) do
+  for pi, p in ipairs(G.phases) do
     for si, s in ipairs(p.steps) do
-      if not R.StepDone(s) then return s, p, pi, si end
+      if not s.every and not R.StepDone(s) then return s, p, pi, si end
     end
   end
 end
@@ -534,6 +566,8 @@ local COL = {
 local TAGCOL = {
   ATTUNE = { 0.72, 0.52, 1.00, "Attunement" }, KEY = { 1.00, 0.60, 0.20, "Dungeon key" },
   BIS = { 0.40, 0.70, 1.00, "BiS gear" }, RAID = { 1.00, 0.36, 0.36, "Raid" }, XP = { 0.80, 0.80, 0.80, "Leveling" },
+  PVP = { 0.30, 0.65, 1.00, "Every game" }, REP = { 1.00, 0.82, 0.00, "Reputation" },
+  AVQ = { 0.20, 1.00, 0.60, "Quest credit" },
 }
 local ICON = {
   done = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t",
@@ -542,6 +576,7 @@ local ICON = {
   pin = "|TInterface\\Minimap\\Tracking\\None:14:14|t",
   quest = "|TInterface\\GossipFrame\\AvailableQuestIcon:14:14|t",
   turnin = "|TInterface\\GossipFrame\\ActiveQuestIcon:14:14|t",
+  every = "|TInterface\\Buttons\\UI-RefreshButton:14:14|t",
 }
 local function Hex(c) return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255) end
 
@@ -604,6 +639,7 @@ local function Put(pool, which, parent, width, y, text, o)
 end
 
 local function StepState(s)
+  if s.every and not DB().manual[s.id] then return "every" end
   if R.StepDone(s) then return "done" end
   for _, id in ipairs(s.q or {}) do
     if QDone(id) or QInLog(id) then return "partial" end
@@ -623,17 +659,20 @@ local function DrawNav(nxt)
   for i = 1, navUsed do navPool[i]:Hide() end
   navUsed = 0
   local y, db = 4, DB()
-  for pi, p in ipairs(R.PHASES) do
-    local total, doneN = #p.steps, 0
-    for _, s in ipairs(p.steps) do if R.StepDone(s) then doneN = doneN + 1 end end
+  for pi, p in ipairs(G.phases) do
+    local total, doneN = 0, 0
+    for _, s in ipairs(p.steps) do
+      if not s.every then total = total + 1; if R.StepDone(s) then doneN = doneN + 1 end end
+    end
     local col = doneN == total and COL.done or COL.head
     y = Put(navPool, "nav", navChild, NAV_W, y,
-      ("%s%d. %s|r\n%slevel %s  -  %d of %d steps done|r"):format(col, pi, p.title, COL.dim, p.lvl, doneN, total),
+      total == 0 and ("%s%d. %s|r\n%s%s|r"):format(COL.head, pi, p.title, COL.dim, p.sub or "every game")
+        or ("%s%d. %s|r\n%s%s%s  -  %d of %d steps done|r"):format(col, pi, p.title, COL.dim, p.sub and "" or "level ", p.sub or p.lvl, doneN, total),
       { font = "GameFontNormal", bg = { 1, 0.82, 0, 0.06 }, pad = 5, gap = 3 })
     for si, s in ipairs(p.steps) do
       local st = StepState(s)
       if not (db.hideDone and st == "done" and s ~= selected) then
-        local icon = st == "done" and ICON.done or st == "partial" and ICON.partial or ("|cff555555" .. "  o  " .. "|r")
+        local icon = st == "done" and ICON.done or st == "partial" and ICON.partial or st == "every" and ICON.every or ("|cff555555" .. "  o  " .. "|r")
         local tc = TAGCOL[s.tag] or TAGCOL.XP
         local name = st == "done" and (COL.dim .. s.title .. "|r") or (s == nxt and (COL.gold .. s.title .. "|r") or s.title)
         local isSel = s == selected
@@ -666,10 +705,13 @@ local function QuestStatus(id)
     if complete then return "ready", COL.done .. "Ready to turn in|r" end
     return "log", COL.log .. "In your log|r"
   end
-  local qi = R.QI and R.QI[id]
+  local qi = QIof(id)
   local miss = Missing(id)
   if miss then return "locked", COL.lock .. "Locked|r", miss end
   if qi and (UnitLevel("player") or 0) < (qi.req or 0) then return "level", COL.lock .. "Needs level " .. qi.req .. "|r" end
+  if qi and qi.minrep and G and G.repNow and G.repNow() < qi.minrep then
+    return "level", COL.lock .. "Needs " .. (qi.minrepName or "more reputation") .. "|r"
+  end
   return "open", COL.label .. "Ready to pick up|r"
 end
 
@@ -684,16 +726,16 @@ local function Spot(n)
 end
 
 local function QuestCard(y, n, id, s)
-  local qi = R.QI and R.QI[id] or {}
+  local qi = QIof(id) or {}
   local name = QName(id, s)
   local key, label, miss = QuestStatus(id)
-  local q = ns.quests and ns.quests[id]
-  local xp = q and q[ns.F.XP] or 0
+  local xp = QXP(id)
   local lvl = UnitLevel("player") or 0
   local L = {}
   L[#L + 1] = ("%s%d.|r  %s%s|r     %s"):format(COL.gold, n, key == "done" and COL.dim or COL.gold, name, label)
   L[#L + 1] = ("%sQuest level %d  -  you can take it at %s%d|r%s%s|r"):format(COL.dim, qi.lvl or 0,
-    lvl < (qi.req or 0) and COL.lock or "", qi.req or 0, COL.dim, xp > 0 and ("  -  " .. COL.xp .. Commas(xp) .. " XP|r") or "")
+    lvl < (qi.req or 0) and COL.lock or "", qi.req or 0, COL.dim, (xp > 0 and ("  -  " .. COL.xp .. Commas(xp) .. " XP|r") or "")
+    .. (qi.rep and ("  -  " .. COL.head .. qi.rep .. "|r") or ""))
   if key ~= "done" then
     local g = Giver(id)
     if key == "log" or key == "ready" then
@@ -739,7 +781,7 @@ local function DrawDetail(nxt)
   detUsed = 0
   local s, pi, si = selected, selPhase, selIndex
   if not s then return end
-  local p = R.PHASES[pi]
+  local p = G.phases[pi]
   local tc = TAGCOL[s.tag] or TAGCOL.XP
   local y = 4
   y = Put(detPool, "det", detChild, DET_W, y, ("%sPhase %d - %s  -  step %d of %d|r"):format(COL.dim, pi, p.title, si, #p.steps),
@@ -750,7 +792,8 @@ local function DrawDetail(nxt)
   local badge = Hex(tc) .. tc[4] .. "|r"
   local n, xp = StepLeft(s)
   local meta = badge .. (n > 0 and ("   " .. COL.dim .. n .. " quest" .. (n > 1 and "s" or "") .. " left|r") or "")
-    .. (xp > 0 and ("   " .. COL.xp .. Commas(xp) .. " XP|r") or "") .. (s == nxt and ("   " .. COL.gold .. "<< your next step|r") or "")
+    .. (xp > 0 and ("   " .. COL.xp .. Commas(xp) .. " XP|r") or "") .. (s.gain and ("   " .. COL.head .. s.gain .. "|r") or "")
+    .. (s.every and ("   " .. COL.label .. "every game|r") or "") .. (s == nxt and ("   " .. COL.gold .. "<< your next step|r") or "")
   y = Put(detPool, "det", detChild, DET_W, y, meta, { font = "GameFontHighlightSmall", gap = 8 })
 
   local where
@@ -778,7 +821,7 @@ local function DrawDetail(nxt)
     y = Put(detPool, "det", detChild, DET_W, y + 4, COL.head .. "Do this, in order|r", { font = "GameFontNormalLarge", gap = 6 })
     local current
     for k, w in ipairs(s.walk) do
-      local text, kind, ids = w[1], w[2], w[3]
+      local text, kind, ids, at, chk = w[1], w[2], w[3] or {}, w[4], w[5]
       local ok = #ids > 0
       for _, id in ipairs(ids) do
         local d = QDone(id)
@@ -787,21 +830,27 @@ local function DrawDetail(nxt)
         if not d then ok = false end
       end
       if kind == "g" then ok = st == "done" end
+      if chk then local good, v = pcall(chk); ok = good and v and true or false end
+      if s.every and not chk and #ids == 0 then ok = false end
       local isCur = not ok and not current
       if isCur then current = k end
-      local verb = kind == "a" and ICON.quest or kind == "t" and ICON.turnin or kind == "g" and ICON.pin or ""
+      local verb = kind == "a" and ICON.quest or kind == "t" and ICON.turnin or (kind == "g" or at) and ICON.pin or ""
+      if at then text = text .. COL.dim .. ("  (%s %.1f, %.1f)"):format(MapName(at[1]), at[2], at[3]) .. "|r" end
       local num = ok and ICON.done or (isCur and (COL.gold .. ">>|r") or (COL.dim .. k .. ".|r"))
       local body = ok and (COL.dim .. text .. "|r") or (isCur and (COL.gold .. text .. "|r") or (COL.text .. text .. "|r"))
       y = Put(detPool, "det", detChild, DET_W, y, num .. " " .. verb .. " " .. body, {
         font = isCur and "GameFontHighlight" or "GameFontHighlightSmall",
         bg = isCur and { 1, 0.82, 0, 0.10 } or nil, bar = isCur and { 1, 0.82, 0 } or nil, pad = isCur and 6 or 3, gap = 3,
-        onClick = (#ids > 0) and function(button)
+        onClick = (at or #ids > 0) and function(button)
           local id = ids[1]
-          if button == "RightButton" then ns.PointTo(id, "ender")
+          if at and (button ~= "RightButton" or not id) and not (id and IsShiftKeyDown()) then
+            ns.GoToPoint(at[1], at[2], at[3], at[4])
+          elseif button == "RightButton" then ns.PointTo(id, "ender")
           elseif kind == "a" or IsShiftKeyDown() then PinGiver(id)
           else R.OpenInQuestie(id, QName(id, s)) end
         end or nil,
-        tip = (#ids > 0) and { text, kind == "a" and "Click: pin the quest giver on your map." or "Click: open the quest in Questie.  Shift-click: pin the giver.", "Right-click: pin where you turn it in." } or nil })
+        tip = at and { text, "Click: pin " .. (at[4] or "this spot") .. " on your map.", id and "Shift-click: the quest in Questie." or nil }
+          or (#ids > 0) and { text, kind == "a" and "Click: pin the quest giver on your map." or "Click: open the quest in Questie.  Shift-click: pin the giver.", "Right-click: pin where you turn it in." } or nil })
     end
     y = y + 8
   end
@@ -822,7 +871,18 @@ local function DrawDetail(nxt)
   detChild:SetHeight(y + 20)
 end
 
+local titleFS
 local function DrawHeader()
+  if G.header then
+    local lo, hi, v, text, c = G.header()
+    if xpBar then
+      xpBar:SetMinMaxValues(lo, math.max(hi, lo + 1)); xpBar:SetValue(v)
+      xpBar:SetStatusBarColor(c and c[1] or 0.58, c and c[2] or 0, c and c[3] or 0.55)
+    end
+    if xpText then xpText:SetText(text) end
+    return
+  end
+  if xpBar then xpBar:SetStatusBarColor(0.58, 0.0, 0.55) end
   local need, lvl = XPTo60()
   local total = 0
   for l = lvl, 59 do total = total + (XP_TO_NEXT[l] or 0) end
@@ -840,7 +900,7 @@ Redraw = function()
   if not win or not win:IsShown() then return end
   local nxt, np, npi, nsi = R.NextStep()
   if not selected then
-    if nxt then selected, selPhase, selIndex = nxt, npi, nsi else selected, selPhase, selIndex = R.PHASES[1].steps[1], 1, 1 end
+    if nxt then selected, selPhase, selIndex = nxt, npi, nsi else selected, selPhase, selIndex = G.phases[1].steps[1], 1, 1 end
   end
   DrawHeader()
   DrawNav(nxt)
@@ -866,9 +926,9 @@ end
 local function Step(delta)
   if not selected then return end
   local pi, si = selPhase, selIndex + delta
-  while R.PHASES[pi] do
-    if R.PHASES[pi].steps[si] then return Select(R.PHASES[pi].steps[si], pi, si) end
-    if delta > 0 then pi, si = pi + 1, 1 else pi = pi - 1; si = R.PHASES[pi] and #R.PHASES[pi].steps or 0 end
+  while G.phases[pi] do
+    if G.phases[pi].steps[si] then return Select(G.phases[pi].steps[si], pi, si) end
+    if delta > 0 then pi, si = pi + 1, 1 else pi = pi - 1; si = G.phases[pi] and #G.phases[pi].steps or 0 end
   end
 end
 
@@ -879,7 +939,7 @@ local function Create()
   win:SetFrameStrata("DIALOG")
   win:SetMovable(true); win:EnableMouse(true); win:RegisterForDrag("LeftButton")
   win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
-  ns.Skin(win, "Road to 60")
+  titleFS = ns.Skin(win, G.title)
   tinsert(UISpecialFrames, "AskQuestRouteWindow")
 
   -- top: XP bar and buttons
@@ -926,20 +986,35 @@ local function Create()
   mark:SetPoint("LEFT", nextS, "RIGHT", 6, 0)
   local foot = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   foot:SetPoint("BOTTOMLEFT", 16, 14)
-  foot:SetText("Steps tick themselves as you play.")
+  foot:SetText(G.foot or "Steps tick themselves as you play.")
+  win.foot = foot
 
   win:SetScript("OnShow", function() Redraw() end)
 end
 
-function R.Toggle()
-  if not win then Create() win:Show() Redraw() GoNext() return end
-  win:SetShown(not win:IsShown())
+function R.Use(key)
+  local g = R.GUIDES[key or "road"] or R.GUIDES.road
+  if G == g then return false end
+  G = g
+  selected, selPhase, selIndex = nil, nil, nil
+  if titleFS then titleFS:SetText(G.title) end
+  if win and win.foot then win.foot:SetText(G.foot or "Steps tick themselves as you play.") end
+  return true
 end
 
-function R.PrintNext()
+function R.Toggle(key)
+  local switched = R.Use(key)
+  if not win then Create() win:Show() Redraw() GoNext() return end
+  if switched then win:Show() Redraw() GoNext() return end
+  win:SetShown(not win:IsShown())
+end
+R.Redraw2 = function() if win and win:IsShown() then Redraw() end end
+
+function R.PrintNext(key)
+  if key then R.Use(key) end
   local s, p, pi, si = R.NextStep()
-  if not s then ns.Print("Road to 60: every step is done.") return end
-  ns.Print(("Road to 60, phase %d (%s), step %d: |cffffd200%s|r"):format(pi, p.title, si, s.title))
+  if not s then ns.Print(G.title .. ": every step is done.") return end
+  ns.Print(("%s, phase %d (%s), step %d: |cffffd200%s|r"):format(G.title, pi, p.title, si, s.title))
   print("   " .. s.text)
   for _, id in ipairs(s.q or {}) do
     if not QDone(id) then
@@ -973,7 +1048,7 @@ end
 
 local function Expected(npc)
   local out, lvl = {}, UnitLevel("player") or 0
-  for id, qi in pairs(R.QI or {}) do
+  for id, qi in pairs(R.AllQI()) do
     for _, g in ipairs(qi.givers or {}) do
       if g[1] == npc and not QDone(id) and not QInLog(id) and (qi.req or 0) <= lvl and not Missing(id) then
         out[#out + 1] = id
@@ -1003,7 +1078,7 @@ end
 
 local function CheckNPC()
   local npc = NpcID("npc")
-  if not npc or not R.QI then return end
+  if not npc then return end
   local exp = Expected(npc)
   if #exp == 0 then return end
   local ids, titles = Offered()
@@ -1011,7 +1086,7 @@ local function CheckNPC()
   db.reports = db.reports or {}
   local who = UnitName("npc") or ("NPC " .. npc)
   for _, id in ipairs(exp) do
-    local qi = R.QI[id]
+    local qi = R.AllQI()[id]
     if ids[id] or titles[qi.name] then
       db.reports[id] = nil
     else
@@ -1030,7 +1105,7 @@ function R.PrintReports()
   for id, r in pairs(db.reports or {}) do
     if not QDone(id) then
       n = n + 1
-      local qi = R.QI and R.QI[id]
+      local qi = R.AllQI()[id]
       ns.Print(("%s (%d): %s did not offer it at level %d, %s"):format(qi and qi.name or "quest", id, r.npc, r.level, r.when or ""))
     end
   end

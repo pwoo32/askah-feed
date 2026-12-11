@@ -35,9 +35,9 @@ A quest whose chain eventually leads to a dungeon quest is marked **important**:
 - The header shows XP to 60 and how much quest XP the route still offers. "Next step" jumps to and pins the first open step; `/aq next` does the same in chat.
 - Points no source confirms (Seal of Ascension still needed, Show Me the Money! reward, Watchers standing for the Barrow Deeps brooch) are marked "Not confirmed".
 
-## Alterac Valley farm (new in 0.8.6)
-`/aq av` opens the fastest Stormpike Guard plan for WoW: Forever (after the Nov 25 AV changes): route, the Prot Warrior's job, rewards in order, and time to Exalted.
-Inside Alterac Valley a small timer shows how long the gates have been open and says when it's safe to kill Drek'Thar (after 21:00, so the 20-minute long-match bonus pays and his buff is gone). It also counts this match's rep, honor and XP. Drag it to move; right-click it for the plan; `/aq av bar off` hides it.
+## Alterac Valley: fastest Stormpike Exalted (new window in 0.9.2)
+`/aq av` opens a step-by-step guide in the same window as `/aq 60`: a Stormpike rep bar with games left to Exalted (from your own match average), four phases (set up once, first-game quest credit, the every-game objective route, rep milestones and rewards), and for each step a "Do this, in order" list with coordinates that pins on click and ticks itself. Quests, prerequisites, level and rep gates and every NPC position come from Forever's own QuestieDB data, so removed quests are left out and order-sensitive quests (The Sovereign Imperative before Proving Grounds, The Quartermaster before Capture a Mine) are in the right order. `/aq av plan` still shows the old one-page text.
+Inside Alterac Valley a small timer shows how long the gates have been open and says when it's safe to kill Drek'Thar (after 21:00, so the 20-minute long-match bonus pays and his buff is gone). It also counts this match's rep, honor and XP. Drag it to move; right-click it for the guide; `/aq av bar off` hides it.
 After each match AskQuest prints what you earned. `/aq av stats` shows averages, rep per hour counting queue time, and hours left to Honored, Revered and Exalted. These are your own measured Forever numbers, since Blizzard doesn't publish them.
 
 ## Staying current with WoW: Forever (new in 0.7.5)
