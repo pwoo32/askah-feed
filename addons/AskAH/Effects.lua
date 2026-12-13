@@ -758,7 +758,13 @@ function E.OffSpec(main, known)
   end
   local _, class = UnitClass("player")
   if class == "WARRIOR" then
-    if main == "PROT" then return "ARMS" elseif main == "ARMS" or main == "FURY" then return "PROT" end
+    if main == "PROT" then
+      -- The owner's intended second spec is Fury PvP. Prefer that profile
+      -- when talent-group inspection is unavailable, rather than assuming
+      -- every Protection Warrior's other spec is Arms.
+      if db and (db.furyPvP or db.spec == "FURY_PVP") then return "FURY_PVP" end
+      return "ARMS"
+    elseif main == "ARMS" or main == "FURY" or main == "FURY_PVP" then return "PROT" end
   end
 end
 
@@ -774,7 +780,9 @@ end
 -- The gear you last wore in a spec (slot -> link), or nil if never seen.
 function E.SpecGear(spec)
   local g = GearDB()
-  return g and spec and g[spec]
+  if not (g and spec) then return nil end
+  -- Fury PvP changes the comparison profile, not the actual talent set or gear.
+  return g[spec] or (spec == "FURY_PVP" and g.FURY) or (spec == "FURY" and g.FURY_PVP)
 end
 function E.SaveSpecGear(spec)
   local g = GearDB()

@@ -84,21 +84,30 @@ setup from them. Write replies in plain, short sentences.
 | `research/` | Early quest reward CSV |
 | `tools/road-to-60/` | Python that generates `addons/AskQuest/Route.lua` and the Road to 60 doc from Questie's Forever database (see "Road to 60" below) |
 | `.github/workflows/feed.yml`, `.github/feed-once.sh` | Cloud AH feed (runs every 5 min on Actions) |
-| `AskAH/Feed/AskAHFeed.ps1`, `AskAH/Feed/AskStatic.ps1` | **The copies the cloud feed runs.** Separate from `addons/AskAH/Feed/` |
+| `AskAH/Feed/AskAHFeed.ps1`, `AskAH/Feed/AskStatic.ps1` | **The only copies of the feed scripts.** The cloud feed runs them; the PC no longer has them |
 | `AskQuest/QuestData.lua` | Copy the feed reads to know which quest IDs to look up |
 | `pc/` | Scripts for the owner's PC (`Sync.ps1` etc.); same files as `addons/AskAH/Feed/` |
 | `data` branch | Feed output: `FeedData.lua`, `BlizzData.lua`, `BlizzQuests.lua`, `state/`, `static/`, `feed.log`. Replaced each run |
 | `pc` branch | `mine.lua`, uploaded by the PC: house group, realm, the owner's own auction IDs |
 
-The `addons/` snapshot was taken from the live PC install on 2026-12-10
+The `addons/` snapshot was re-synced from the live PC install on 2026-12-13
+(slimming pass: old local-feed files removed, dead code removed, stale saved
+prices pruned at login).
+The owner plays only Alliance, so `addons/AskQuest/QuestData.lua` and
+`Objectives.lua` have Horde-only quests (faction 2) stripped, except 7877 which
+Route.lua uses; the root `AskQuest/QuestData.lua` the feed reads is still the
+full list. The PC's `sync.json` has `"dropHouses": ["horde"]`, so `Sync.ps1`
+leaves the Horde auction house out of `FeedData.lua`. Restore both for a Horde
+character (QuestData/Objectives are in git history before this change). Earlier: snapshot taken from the live PC install on 2026-12-10
 20:30 UTC (AskAH 0.19.3, AskQuest 0.9.1, !QuietErrors 1.0.0); AskQuest was
 re-synced on 2026-12-11 05:55 UTC (0.9.2, AV guide and AV-lag fixes). `FeedData.lua`,
 `BlizzData.lua` and `BlizzQuests.lua` are committed as empty stubs: the real
 ones are generated and come from the `data` branch.
 
-**Keep the two AskStatic.ps1 copies identical.** `addons/AskAH/Feed/AskStatic.ps1`
-(what the PC has) and the root `AskAH/Feed/AskStatic.ps1` (what the cloud feed
-runs) must match. It writes a 10th `|`-field of URL-encoded spell descriptions
+**AskStatic.ps1 lives only at `AskAH/Feed/AskStatic.ps1`** (the cloud feed
+runs it; the PC copies and the old local-feed scripts were removed on
+2026-12-13 to slim the install, `addons/AskAH/Feed/` now holds only the sync
+scripts). It writes a 10th `|`-field of URL-encoded spell descriptions
 into each gear record (read by `addons/AskAH/Blizz.lua` as `effects`), and
 looks up item sets that gear names but Forever's set index leaves out (e.g.
 Battlegear of Valor, 189), Forever first, then Classic Era. Note that

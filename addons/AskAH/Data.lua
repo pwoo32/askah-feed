@@ -781,3 +781,31 @@ live:SetScript("OnEvent", function(_, event, arg1)
     Refresh()
   end
 end)
+
+-- Saved-data cleanup at login: drop auction prices, scan times and character
+-- copies left under a realm name the game no longer reports (Forever renamed
+-- the realm to "" in Nov 2026, leaving ~3 MB of old prices in AskAHDB). Only
+-- keys whose AH hasn't been scanned for 14 days go; your current ones stay.
+local prune = CreateFrame("Frame")
+prune:RegisterEvent("PLAYER_LOGIN")
+prune:SetScript("OnEvent", function(self)
+  self:UnregisterAllEvents()
+  if not AskAHDB then return end
+  local cur = { [Data.KeyFor("faction")] = true, [Data.KeyFor("neutral")] = true }
+  local starts, old = AskAHDB.lastScanStart or {}, time() - 14 * 86400
+  for _, t in ipairs({ "prices", "lastScan", "lastScanStart" }) do
+    local tbl = AskAHDB[t]
+    if type(tbl) == "table" then
+      for k in pairs(tbl) do
+        if not cur[k] and (starts[k] or 0) < old then tbl[k] = nil end
+      end
+    end
+  end
+  local chars, me = AskAHDB.chars, CharKey()
+  if type(chars) == "table" and chars[me] then
+    local name = UnitName("player") or "?"
+    for k in pairs(chars) do
+      if k ~= me and k:sub(1, #name + 3) == name .. " - " then chars[k] = nil end
+    end
+  end
+end)

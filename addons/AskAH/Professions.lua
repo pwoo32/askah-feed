@@ -433,20 +433,6 @@ function P.Estimate(u)
   return u.q * crafts
 end
 
--- Is the recipe data older than your current skill? (open the window again)
-function P.Stale(prof)
-  local c = Char()
-  local r = c.recipes and c.recipes[prof]
-  local p = c.professions and c.professions[prof]
-  return r and p and p.skill and r.skill and p.skill > r.skill + 4
-end
-
-function P.KnownCount()
-  local n = 0
-  for _ in pairs(Char().recipes or {}) do n = n + 1 end
-  return n
-end
-
 -------------------------------------------------------------------------------
 -- Events
 -------------------------------------------------------------------------------

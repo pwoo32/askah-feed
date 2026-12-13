@@ -117,6 +117,134 @@ local function FactionStanding(name)
   return nil
 end
 
+-- Read the watched faction's progress through its current standing. This is
+-- read-only: the player's watched faction is never changed.
+local function WatchedFactionProgress()
+  if C_Reputation and C_Reputation.GetWatchedFactionData then
+    local d = C_Reputation.GetWatchedFactionData()
+    if d and d.name and d.currentStanding then
+      local standing = tonumber(d.reaction)
+      local total = d.currentStanding
+      local min, next = d.currentReactionThreshold, d.nextReactionThreshold
+      local maxed = standing and standing >= 8 or false
+      if min and next and next > min and not maxed then
+        local needed = next - min
+        local current = math.max(0, math.min(needed, total - min))
+        return d.name, standing, total, current, needed, next, false
+      end
+      if maxed then return d.name, standing, total, nil, nil, nil, true end
+    end
+  end
+  if GetWatchedFactionInfo then
+    local name, standing, barMin, barMax, total = GetWatchedFactionInfo()
+    if name and total then
+      standing = tonumber(standing)
+      local maxed = standing and standing >= 8 or false
+      if barMin and barMax and barMax > barMin and not maxed then
+        local needed = barMax - barMin
+        local current = math.max(0, math.min(needed, total - barMin))
+        return name, standing, total, current, needed, barMax, false
+      end
+      if maxed then return name, standing, total, nil, nil, nil, true end
+    end
+  end
+end
+
+local function StandingLabel(standing)
+  standing = tonumber(standing)
+  if not standing then return nil end
+  local label = _G and _G["FACTION_STANDING_LABEL" .. standing]
+  if label then return label end
+  local fallback = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+  return fallback[standing]
+end
+
+local hookedReputationBars = setmetatable({}, { __mode = "k" })
+local function FindReputationBars()
+  local bars = {}
+  if ReputationWatchBar then bars[#bars + 1] = ReputationWatchBar end
+
+  -- WoW: Forever uses StatusTrackingBarManager. The old global
+  -- ReputationWatchBar does not exist on this client.
+  local manager = StatusTrackingBarManager
+  local enum = StatusTrackingBarInfo and StatusTrackingBarInfo.BarsEnum
+  local reputationIndex = enum and enum.Reputation
+  if manager and reputationIndex then
+    local containers = manager.barContainers
+    if type(containers) == "table" then
+      for _, container in ipairs(containers) do
+        local bar = container.bars and container.bars[reputationIndex]
+        if bar then bars[#bars + 1] = bar end
+      end
+    end
+    -- Some client builds expose the containers as named child frames instead
+    -- of (or as well as) a barContainers array.
+    if manager.GetChildren then
+      for _, container in ipairs({ manager:GetChildren() }) do
+        local bar = container.bars and container.bars[reputationIndex]
+        if bar then bars[#bars + 1] = bar end
+      end
+    end
+  end
+  return bars
+end
+
+local function HookReputationWatchBar()
+  local bars = FindReputationBars()
+  for _, watchBar in ipairs(bars) do
+    if watchBar and watchBar.HookScript and not hookedReputationBars[watchBar] then
+      hookedReputationBars[watchBar] = true
+      local function ShowReputationTooltip(frame)
+        local name, standing, total, current, needed, nextThreshold, maxed = WatchedFactionProgress()
+        if not name or total == nil or not GameTooltip then return end
+        GameTooltip:SetOwner(frame, "ANCHOR_TOP")
+        GameTooltip:SetText(name, 1, 1, 1)
+        local currentLabel = StandingLabel(standing)
+        if currentLabel then GameTooltip:AddLine(("Current standing: %s"):format(currentLabel), 1, 1, 1) end
+        GameTooltip:AddLine(("Total faction reputation: %s"):format(ns.Commas(total)), 1, 1, 1)
+        if maxed then
+          GameTooltip:AddLine(currentLabel and (currentLabel .. " is the highest standing") or "Highest standing", 1, 0.82, 0)
+        elseif current and needed and needed > 0 then
+          local percent = math.floor(math.max(0, math.min(1, current / needed)) * 100 + 0.5)
+          GameTooltip:AddLine(("Progress: %s / %s (%d%%)"):format(ns.Commas(current), ns.Commas(needed), percent), 1, 1, 1)
+          local toNext = math.max(0, needed - current)
+          local nextLabel = StandingLabel(standing and standing + 1)
+          if nextLabel then
+            GameTooltip:AddLine(("%s reputation to %s"):format(ns.Commas(toNext), nextLabel), 1, 0.82, 0)
+          else
+            GameTooltip:AddLine(("%s reputation to next standing"):format(ns.Commas(toNext)), 1, 0.82, 0)
+          end
+        end
+        GameTooltip:Show()
+      end
+      -- Put the hitbox directly over the actual reputation bar returned by the
+      -- manager, and above its artwork so the hover event reaches AskQuest.
+      local hover = CreateFrame("Frame", nil, watchBar)
+      hover:SetAllPoints(watchBar)
+      local topLevel = watchBar:GetFrameLevel()
+      if watchBar.GetChildren then
+        for _, child in ipairs({ watchBar:GetChildren() }) do
+          if child.GetFrameLevel then topLevel = math.max(topLevel, child:GetFrameLevel()) end
+        end
+      end
+      hover:SetFrameLevel(topLevel + 1)
+      hover:SetFrameStrata("TOOLTIP")
+      hover:EnableMouse(true)
+      if hover.SetMouseClickEnabled then hover:SetMouseClickEnabled(false) end
+      hover:SetScript("OnEnter", function() ShowReputationTooltip(hover) end)
+      hover:SetScript("OnLeave", function()
+        if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == hover then
+          GameTooltip:Hide()
+        end
+      end)
+    end
+  end
+end
+
+-- The manager can create its bars after addon files load, so retry at the
+-- lifecycle points that follow UI construction and faction-bar updates.
+HookReputationWatchBar()
+
 function AV.Rep()
   local v = FactionStanding(RepFaction())
   return v or 0
@@ -246,7 +374,10 @@ local function LastNumber(msg)
 end
 
 local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN")
+f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
+f:RegisterEvent("UPDATE_FACTION")
 f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 f:RegisterEvent("CHAT_MSG_COMBAT_FACTION_CHANGE")
 f:RegisterEvent("CHAT_MSG_COMBAT_HONOR_GAIN")
@@ -254,7 +385,9 @@ f:RegisterEvent("CHAT_MSG_BG_SYSTEM_NEUTRAL")
 f:RegisterEvent("UPDATE_BATTLEFIELD_STATUS")
 f:RegisterEvent("PLAYER_XP_UPDATE")
 f:SetScript("OnEvent", function(_, ev, msg)
-  if ev == "PLAYER_ENTERING_WORLD" or ev == "ZONE_CHANGED_NEW_AREA" then
+  if ev == "PLAYER_LOGIN" or ev == "ADDON_LOADED" or ev == "UPDATE_FACTION" then
+    HookReputationWatchBar()
+  elseif ev == "PLAYER_ENTERING_WORLD" or ev == "ZONE_CHANGED_NEW_AREA" then
     if AV.InAV() then StartMatch() else EndMatch() end
   elseif not cur then
     return

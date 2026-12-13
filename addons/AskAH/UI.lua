@@ -319,8 +319,9 @@ local function MMPlace()
 end
 
 local MENU_ITEMS = {
-  { "Gold and leveling guide", function() ns.ShowWindow(nil, "guide") end },
-  { "Profession guide + shopping list", function() if ns.Shop then ns.Shop.Toggle() end end },
+  { "Guides", function()
+      if ns.Shop then ns.Shop.Show() else ns.ShowWindow(nil, "guide") end
+    end },
   { "My AH sales", function() if ns.Sales then ns.Sales.ShowView("all") end end },
   { "My auctions (up now)", function() if ns.Sales then ns.Sales.ShowView("active") end end },
   { "AH deals window", function() if ns.Deals then ns.Deals.Toggle() end end },

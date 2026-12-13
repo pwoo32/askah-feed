@@ -582,7 +582,7 @@ local function Hex(c) return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255,
 
 local WIN_W, WIN_H, NAV_W = 960, 640, 280
 local DET_W = WIN_W - NAV_W - 70
-local win, navScroll, navChild, detScroll, detChild, xpBar, xpText, hideBtn
+local win, navScroll, navChild, detScroll, detChild, xpBar, xpText, hideBtn, restoreButton
 local selected, selPhase, selIndex
 local navPool, navUsed, detPool, detUsed = {}, 0, {}, 0
 local Redraw
@@ -914,6 +914,33 @@ local function Button(parent, text, w, onClick)
   return b
 end
 
+local function EnsureRestoreButton()
+  if restoreButton then return restoreButton end
+  restoreButton = CreateFrame("Button", "AskQuestRouteRestoreButton", UIParent, "UIPanelButtonTemplate")
+  restoreButton:SetSize(78, 24)
+  local p = AskQuestDB and AskQuestDB.routeMiniPos
+  if p and p[1] and p[2] and p[3] then restoreButton:SetPoint(p[1], UIParent, p[1], p[2], p[3])
+  else restoreButton:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 24, -210) end
+  restoreButton:SetText("Guide")
+  restoreButton:SetFrameStrata("DIALOG")
+  restoreButton:SetClampedToScreen(true)
+  restoreButton:SetMovable(true)
+  restoreButton:RegisterForDrag("LeftButton")
+  restoreButton:SetScript("OnDragStart", restoreButton.StartMoving)
+  restoreButton:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, _, x, y = self:GetPoint(1)
+    AskQuestDB = AskQuestDB or {}
+    AskQuestDB.routeMiniPos = { point, x, y }
+  end)
+  restoreButton:SetScript("OnClick", function(self)
+    self:Hide()
+    if win then win:Show() end
+  end)
+  restoreButton:Hide()
+  return restoreButton
+end
+
 local function GoNext()
   local s, p, pi, si = R.NextStep()
   if not s then return end
@@ -940,6 +967,13 @@ local function Create()
   win:SetMovable(true); win:EnableMouse(true); win:RegisterForDrag("LeftButton")
   win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
   titleFS = ns.Skin(win, G.title)
+  if win.closeButton then
+    -- X dismisses the guide; Min explicitly keeps the one-click reopen button.
+    win.closeButton:SetScript("OnClick", function()
+      win:Hide()
+      if restoreButton then restoreButton:Hide() end
+    end)
+  end
   tinsert(UISpecialFrames, "AskQuestRouteWindow")
 
   -- top: XP bar and buttons
@@ -984,12 +1018,18 @@ local function Create()
     if selected then DB().manual[selected.id] = not DB().manual[selected.id] or nil; Redraw() end
   end)
   mark:SetPoint("LEFT", nextS, "RIGHT", 6, 0)
+  local minimize = Button(win, "Min", 48, function()
+    EnsureRestoreButton():Show()
+    win:Hide()
+  end)
+  minimize:SetPoint("BOTTOMRIGHT", -16, 10)
   local foot = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   foot:SetPoint("BOTTOMLEFT", 16, 14)
   foot:SetText(G.foot or "Steps tick themselves as you play.")
   win.foot = foot
 
   win:SetScript("OnShow", function() Redraw() end)
+  win:SetScript("OnHide", function() EnsureRestoreButton():Show() end)
 end
 
 function R.Use(key)
@@ -1005,10 +1045,17 @@ end
 function R.Toggle(key)
   local switched = R.Use(key)
   if not win then Create() win:Show() Redraw() GoNext() return end
-  if switched then win:Show() Redraw() GoNext() return end
-  win:SetShown(not win:IsShown())
+  if switched then
+    if restoreButton then restoreButton:Hide() end
+    win:Show(); Redraw(); GoNext()
+    return
+  end
+  if win:IsShown() then win:Hide()
+  else
+    if restoreButton then restoreButton:Hide() end
+    win:Show()
+  end
 end
-R.Redraw2 = function() if win and win:IsShown() then Redraw() end end
 
 function R.PrintNext(key)
   if key then R.Use(key) end

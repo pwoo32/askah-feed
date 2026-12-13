@@ -85,6 +85,18 @@ local W = {
            DPS = 6.4, PDPS = 4.0, WDPS = 5.0 },
   FURY = { STR = 1.0, AGI = 0.8, STA = 0.3, AP = 0.5, CRIT = 1.0, HIT = 1.2, ARMOR = 0.01,
            SPI = 0.1, DPS = 7.0 },
+  -- Dual-wield Fury PvP gear profile for the ladder's most common 17/34/0
+  -- build. Drustvar US: 17/34/0 is 56% of lvl 60 Fury builds (4,451 lvl 60
+  -- Fury characters in the last 30 days); Timesaver/AOTC ladder pages support
+  -- this as the common competitive setup. Use the PvP stat order as guidance,
+  -- not simulated EP: STA > STR > AP > Crit > Agi ~= Hit. These rough points
+  -- let the existing tooltip compare items; they cannot model encounter
+  -- uptime, talent-specific breakpoints, weapon pairing, or opponent matchups.
+  -- Piercing Howl is present in 19% of Drustvar lvl 60 Fury builds, so it is
+  -- not assumed by this common-build profile. GoreDrinker is not implied.
+  FURY_PVP = { STA = 1.0, STR = 0.9, AP = 0.45, CRIT = 0.65, AGI = 0.4,
+               HIT = 0.35, EXP = 0.15, HASTE = 0.15, ARMOR = 0.01,
+               SPI = 0.05, DPS = 7.0 },
   ROGUE = { AGI = 1.0, STR = 0.5, STA = 0.3, AP = 0.5, CRIT = 1.0, HIT = 1.2, ARMOR = 0.01, DPS = 7.0 },
   HUNTER = { AGI = 1.0, INT = 0.3, STA = 0.3, AP = 0.4, RAP = 0.4, CRIT = 1.0, HIT = 1.2, ARMOR = 0.01, DPS = 1.0, RDPS = 7.0 },
   CASTER = { INT = 1.0, SPI = 0.6, STA = 0.4, SP = 0.9, HEAL = 0.4, CRIT = 0.5, ARMOR = 0.005, DPS = 0.2 },
@@ -222,15 +234,22 @@ end
 function T.Spec()
   if FORCE then return FORCE end
   local forced = AskAHDB and AskAHDB.spec
-  if forced and forced ~= "auto" and W[forced] then return forced end
+  local furyPvP = AskAHDB and AskAHDB.furyPvP
+  -- Older builds stored FURY_PVP as a primary spec override. Keep that setting
+  -- useful, but resolve the active talent set first so Prot stays Prot.
+  if forced == "FURY_PVP" then furyPvP = true
+  elseif forced and forced ~= "auto" and W[forced] then return forced end
   local _, class = UnitClass("player")
   if class == "WARRIOR" then
     -- your talents first (dual spec: whichever spec is active), then gear
     local t = ns.Effects and ns.Effects.ActiveSpec()
-    if t and W[t] then return t end
+    if t and W[t] then
+      if t == "FURY" and furyPvP then return "FURY_PVP" end
+      return t
+    end
     if OffhandIsShield() then return "PROT" end
     if MainhandIs2H() then return "ARMS" end
-    return "FURY"
+    return furyPvP and "FURY_PVP" or "FURY"
   elseif class == "ROGUE" then return "ROGUE"
   elseif class == "HUNTER" then return "HUNTER"
   elseif class == "MAGE" or class == "WARLOCK" then return "CASTER"
@@ -238,7 +257,7 @@ function T.Spec()
   else return "HYBRID" end -- Paladin, Shaman, Druid: change with /askah spec
 end
 
-local SPEC_NAMES = { PROT = "Prot", ARMS = "Arms", FURY = "Fury", ROGUE = "Rogue", HUNTER = "Hunter",
+local SPEC_NAMES = { PROT = "Prot", ARMS = "Arms", FURY = "Fury", FURY_PVP = "Fury PvP 17/34/0", ROGUE = "Rogue", HUNTER = "Hunter",
   CASTER = "Caster", HEALER = "Healer", HYBRID = "Hybrid" }
 T.SPEC_NAMES = SPEC_NAMES
 
@@ -317,7 +336,7 @@ local function Score(stats, slot, spec, equipLoc)
       if slot == 18 then
         weight = w.RDPS or 0.5          -- ranged: you mostly just pull with it
       elseif slot == 17 then
-        weight = (spec == "FURY" or spec == "ROGUE") and (w.DPS * 0.5) or 0
+        weight = (spec == "FURY" or spec == "FURY_PVP" or spec == "ROGUE") and (w.DPS * 0.5) or 0
       end
     end
     sum = sum + weight * v
@@ -483,6 +502,30 @@ local function GearAdvice(link, equipLoc, newStats)
   return GearAdviceCore(link, equipLoc, newStats)
 end
 
+-- Keep curated target-list status separate from the heuristic score verdict.
+-- A sourced target may still lose to this character's current gear.
+local function BiSAnnotation(itemID, spec, scoreUpgrade)
+  local B = ns.BiS
+  local row = B and B.TooltipTarget and B.TooltipTarget(itemID, spec)
+  local specName = SPEC_NAMES[spec] or spec
+  if row then
+    local label, color
+    if row.kind == "target" then
+      label, color = "Listed BiS target", GREEN
+    elseif row.kind == "alternative" then
+      label, color = "Listed BiS alternative", YELLOW
+    else
+      label, color = "Listed progression step", YELLOW
+    end
+    local lines = { color .. ("%s for %s (%s). This is sourced target-list status; the gear score below is a separate current-gear comparison."):format(
+      label, specName, row.slot or "gear") .. "|r" }
+    if row.source then lines[#lines + 1] = DETAIL .. GREY .. "   List source: " .. row.source .. "|r" end
+    return lines
+  elseif scoreUpgrade then
+    return { BLUE .. ("Score-based upgrade for %s; it is not in the sourced target list."):format(specName) .. "|r" }
+  end
+end
+
 GearAdviceCore = function(link, equipLoc, newStats)
   local slots = SLOTS[equipLoc]
   if not slots then return nil end
@@ -496,20 +539,18 @@ GearAdviceCore = function(link, equipLoc, newStats)
     end
   end
 
+  local setupNote
   if spec == "PROT" and equipLoc == "INVTYPE_2HWEAPON" then
-    return { YELLOW .. "Two-hander: not for Prot (you'd lose your shield).|r",
-             GREY .. "Fine as an off-spec weapon for solo questing.|r" }
-  end
-  if spec == "PROT" and slots[1] == 17 and equipLoc ~= "INVTYPE_SHIELD" then
-    return { YELLOW .. "Not a shield: Prot keeps the shield in the off hand.|r" }
+    setupNote = "a two-hander replaces your shield"
+  elseif spec == "PROT" and slots[1] == 17 and equipLoc ~= "INVTYPE_SHIELD" then
+    setupNote = "Prot normally keeps a shield in the off hand"
   end
   local main = Worn(16)
   local main2H = main and select(9, try(GII, main)) == "INVTYPE_2HWEAPON"
   if spec == "ARMS" and slots[1] == 17 and main2H then
-    return { YELLOW .. "Arms uses a two-hander: no off hand.|r" }
-  end
-  if spec == "ARMS" and main2H and (equipLoc == "INVTYPE_WEAPON" or equipLoc == "INVTYPE_WEAPONMAINHAND") then
-    return { YELLOW .. "One-hander: Arms wants a two-hander (Mortal Strike, Two-Handed Specialization).|r" }
+    setupNote = "Arms uses a two-hander, so this off-hand slot is not active"
+  elseif spec == "ARMS" and main2H and (equipLoc == "INVTYPE_WEAPON" or equipLoc == "INVTYPE_WEAPONMAINHAND") then
+    setupNote = "Arms normally uses a two-hander"
   end
 
   local slot, oldScore, oldStats
@@ -536,7 +577,14 @@ GearAdviceCore = function(link, equipLoc, newStats)
   local lines = {}
   local specName = SPEC_NAMES[spec] or spec
   local pct = 100
-  if not Worn(slot) then
+  if setupNote then
+    if not Worn(slot) then
+      lines[1] = YELLOW .. ("Hypothetical %s preview: your %s slot is empty; %s.|r"):format(specName, PAIR_NAMES[slot] or "gear", setupNote)
+    else
+      lines[1] = YELLOW .. ("Hypothetical %s comparison: %+d%% vs your current gear; %s.|r"):format(
+        specName, math.floor(pct + (pct >= 0 and 0.5 or -0.5)), setupNote)
+    end
+  elseif not Worn(slot) then
     lines[1] = GREEN .. "Upgrade: that slot is empty. Wear it!|r"
   else
     local diff = newScore - oldScore
@@ -571,7 +619,7 @@ GearAdviceCore = function(link, equipLoc, newStats)
       lines[#lines + 1] = "   " .. YELLOW .. KIND[sid] .. ": you can wear plate (more armor, plate set bonuses).|r"
     end
   end
-  return lines, pct >= 3 and newScore > oldScore + 0.5, pct
+  return lines, not setupNote and pct >= 3 and newScore > oldScore + 0.5, pct
 end
 
 -- Dual spec: the same check for your other spec, against the gear you last
@@ -581,6 +629,7 @@ function T.OffSpecAdvice(link, equipLoc, newStats)
   if not (E and E.OffSpec) then return nil end
   local main = T.Spec()
   local off = E.OffSpec(main, W)
+  if off == "FURY" and AskAHDB and (AskAHDB.furyPvP or AskAHDB.spec == "FURY_PVP") then off = "FURY_PVP" end
   if not off or off == main or not W[off] then return nil end
   local set = E.SpecGear(off)
   FORCE, WORN = off, set
@@ -596,7 +645,7 @@ function T.OffSpecAdvice(link, equipLoc, newStats)
   if not set then
     out[#out + 1] = DETAIL .. GREY .. ("   Compared with what you have on now. Switch to %s once and AskAH saves that gear.|r"):format(name)
   end
-  return out, up, pct, name
+  return out, up, pct, name, off
 end
 
 -------------------------------------------------------------------------------
@@ -899,31 +948,46 @@ function T.Add(tooltip, link)
     end
   end
 
-  -- 2. Gear: only say something when it matters (can't wear it, or how it
-  -- compares with what you have on).
+  -- 2. Gear: show the comparison even when the character cannot equip the
+  -- item yet. The verdict is marked as a preview until its requirements pass.
   local isGear = SLOTS[equipLoc] ~= nil
   local isUpgrade, offUp = false, nil
   if isGear and T.Opt("gear") then
     local level = UnitLevel("player")
     if minLevel and minLevel > level then
       Line(YELLOW .. ("Wearable at level %d (%d to go).|r"):format(minLevel, minLevel - level))
-    elseif TooltipHasRed(tooltip) then
-      Line(RED .. "You can't use this.|r")
-      isGear = false
+    end
+    local usable, reason = T.CanUse(itemID, level)
+    if usable == false or TooltipHasRed(tooltip) then
+      Line(YELLOW .. ("Preview only: not currently usable%s; the comparisons below are theoretical for your specs.|r")
+        :format(reason and (" (" .. reason .. ")") or ""))
     end
     if isGear then
       local lines, up = GearAdvice(link, equipLoc)
       isUpgrade = up
-      for _, l in ipairs(lines or {}) do
+      for i, l in ipairs(lines or {}) do
+        if usable == false and i == 1 then
+          if l:find("Upgrade: that slot is empty", 1, true) then
+            l = YELLOW .. "Future preview: this item would fill the empty slot once usable.|r"
+          elseif l:find("Upgrade for ", 1, true) then
+            l = l:gsub("Upgrade for ", "Future upgrade for ")
+          end
+        end
+        if l:sub(1, 1) == DETAIL then More(l:sub(2)) else Line(l) end
+      end
+      for _, l in ipairs(BiSAnnotation(itemID, T.Spec(), up) or {}) do
         if l:sub(1, 1) == DETAIL then More(l:sub(2)) else Line(l) end
       end
       -- dual spec: your other spec too. The header verdict follows your
       -- active spec; an upgrade only for the other spec is labelled as such.
       if T.Opt("offspec") ~= false then
-        local ok, olines, oup, _, oname = pcall(T.OffSpecAdvice, link, equipLoc)
+        local ok, olines, oup, _, oname, ospec = pcall(T.OffSpecAdvice, link, equipLoc)
         if ok and olines then
           if oup and not isUpgrade then offUp = oname or "other spec" end
           for _, l in ipairs(olines) do
+            if l:sub(1, 1) == DETAIL then More(l:sub(2)) else Line(l) end
+          end
+          for _, l in ipairs(BiSAnnotation(itemID, ospec, oup) or {}) do
             if l:sub(1, 1) == DETAIL then More(l:sub(2)) else Line(l) end
           end
         end
@@ -994,7 +1058,11 @@ function T.Add(tooltip, link)
     if all and #all > 0 then
       local names = {}
       for _, g in ipairs(all) do
-        if not shown[g.prof] then
+        -- Don't present an old guide's materials as advice once this character
+        -- has passed that profession step. The current route above is already
+        -- filtered from the live skill; apply the same rule to this cross-guide
+        -- summary so e.g. linen stops appearing as a Tailoring recommendation.
+        if not shown[g.prof] and not (g.mine and g.past) then
           names[#names + 1] = g.prof
           if detail then
             local tag = (g.mine and g.past) and " (yours, past it)" or (g.mine and " (yours)" or "")

@@ -40,12 +40,15 @@ end
 
 -- Vendor price: Blizzard API data first, then the game.
 function S.Vendor(itemID)
-  local b = AskAHBlizzAPI and AskAHBlizzAPI.Item(itemID)
-  local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-  if b and not b.classic then return b.sell or 0 end
-  -- not in the Forever API (or only in Classic Era's): the game's price wins
-  local game = select(11, try(GII, itemID))
+  -- what a vendor really paid you for one wins (Flips.lua)
+  local paid = ns.Flips and ns.Flips.VendorPaid and ns.Flips.VendorPaid(itemID)
+  if paid then return paid end
+  -- then the game's own price (what its tooltip shows). Blizzard's API data
+  -- only when the game hasn't loaded the item: Forever changed some vendor
+  -- prices (Maker's Spark: API 2g50, game and vendor 50s).
+  local game = ns.Flips and ns.Flips.GameVendor and ns.Flips.GameVendor(itemID)
   if game then return game end
+  local b = AskAHBlizzAPI and AskAHBlizzAPI.Item(itemID)
   return b and b.sell or 0
 end
 
