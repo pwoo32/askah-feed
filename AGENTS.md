@@ -92,7 +92,13 @@ setup from them. Write replies in plain, short sentences.
 
 The `addons/` snapshot was re-synced from the live PC install on 2026-12-13
 (slimming pass: old local-feed files removed, dead code removed, stale saved
-prices pruned at login). Earlier: snapshot taken from the live PC install on 2026-12-10
+prices pruned at login).
+The owner plays only Alliance, so `addons/AskQuest/QuestData.lua` and
+`Objectives.lua` have Horde-only quests (faction 2) stripped, except 7877 which
+Route.lua uses; the root `AskQuest/QuestData.lua` the feed reads is still the
+full list. The PC's `sync.json` has `"dropHouses": ["horde"]`, so `Sync.ps1`
+leaves the Horde auction house out of `FeedData.lua`. Restore both for a Horde
+character (QuestData/Objectives are in git history before this change). Earlier: snapshot taken from the live PC install on 2026-12-10
 20:30 UTC (AskAH 0.19.3, AskQuest 0.9.1, !QuietErrors 1.0.0); AskQuest was
 re-synced on 2026-12-11 05:55 UTC (0.9.2, AV guide and AV-lag fixes). `FeedData.lua`,
 `BlizzData.lua` and `BlizzQuests.lua` are committed as empty stubs: the real

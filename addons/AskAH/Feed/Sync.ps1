@@ -13,6 +13,8 @@
 #   token  a fine-grained GitHub token for that one repo (Contents: read and
 #          write). Needed to upload your auctions, and to download from a
 #          private repo. Leave "" for a public repo without auction tracking.
+#   dropHouses  optional, e.g. ["horde"]: auction houses to leave out of FeedData.lua
+#          (smaller download kept in game memory). Delete it to get them back.
 
 $ErrorActionPreference = 'Stop'
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -40,6 +42,7 @@ $cfg = Get-Content $ConfigFile -Raw | ConvertFrom-Json
 $Repo = [string]$cfg.repo
 $Token = [string]$cfg.token
 if ($Token -like 'PASTE*') { $Token = '' }
+$DropHouses = @(@($cfg.dropHouses) | Where-Object { $_ } | ForEach-Object { [string]$_ })
 if (-not $Repo -or $Repo -notmatch '^[\w.-]+/[\w.-]+$') { Log "sync.json: repo should look like owner/name"; exit 1 }
 
 $state = @{}
@@ -79,6 +82,14 @@ try {
       if ($state["blob:$($e.path)"] -eq $e.sha -and (Test-Path $dest)) { continue }
       $tmp = "$dest.download"
       Invoke-WebRequest -UseBasicParsing -Uri "$Api/git/blobs/$($e.sha)" -Headers (Headers 'application/vnd.github.raw') -OutFile $tmp -TimeoutSec 180
+      if ($e.path -eq 'FeedData.lua' -and $DropHouses.Count) {
+        # Leave out auction houses you never use (sync.json "dropHouses": ["horde"]).
+        $txt = [IO.File]::ReadAllText($tmp)
+        foreach ($k in $DropHouses) {
+          $txt = [regex]::Replace($txt, '(?ms)^AskAHFeed\.houses\[\d+\] = \(function\(\) return \{ kind = "' + [regex]::Escape($k) + '".*?(?=^AskAHFeed\.|\z)', '')
+        }
+        [IO.File]::WriteAllText($tmp, $txt)
+      }
       Move-Item -Force $tmp $dest
       $state["blob:$($e.path)"] = [string]$e.sha
       $n++

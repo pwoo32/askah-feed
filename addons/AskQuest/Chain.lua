@@ -73,7 +73,7 @@ function ns.DungeonImportant(id, level)
   if not did then return nil end
   level = level or UnitLevel("player") or 1
   local dq = ns.quests[did]
-  if dq[F.LVL] < level - 5 then return nil end
+  if not dq or dq[F.LVL] < level - 5 then return nil end
   if ns.IsDone and ns.IsDone(did) then return nil end
   return did
 end

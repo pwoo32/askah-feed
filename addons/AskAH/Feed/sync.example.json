@@ -1,4 +1,7 @@
 {
   "repo": "pwoo32/askah-feed",
-  "token": "PASTE YOUR GITHUB TOKEN HERE"
+  "token": "PASTE YOUR GITHUB TOKEN HERE",
+  "dropHouses": [
+    "horde"
+  ]
 }
