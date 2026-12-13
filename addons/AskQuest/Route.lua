@@ -360,6 +360,12 @@ local TAG = {
   PVP = { "|cff4da6ff", "Every game" },
   REP = { "|cffffd200", "Reputation" },
   AVQ = { "|cff33ff99", "Quest credit" },
+  DROP = { "|cff66b3ff", "Dungeon drop" },
+  BOE = { "|cff1eff00", "BoE: AH or drop" },
+  QUEST = { "|cffffd200", "Quest reward" },
+  VENDOR = { "|cffe8c46a", "Vendor" },
+  CRAFT = { "|cffff9933", "Crafted" },
+  T05 = { "|cffc080ff", "Tier 0.5" },
 }
 
 -- -------------------------------------------------------------------------
@@ -496,7 +502,7 @@ end
 function R.NextStep()
   for pi, p in ipairs(G.phases) do
     for si, s in ipairs(p.steps) do
-      if not s.every and not R.StepDone(s) then return s, p, pi, si end
+      if not s.every and not s.info and not R.StepDone(s) then return s, p, pi, si end
     end
   end
 end
@@ -568,6 +574,9 @@ local TAGCOL = {
   BIS = { 0.40, 0.70, 1.00, "BiS gear" }, RAID = { 1.00, 0.36, 0.36, "Raid" }, XP = { 0.80, 0.80, 0.80, "Leveling" },
   PVP = { 0.30, 0.65, 1.00, "Every game" }, REP = { 1.00, 0.82, 0.00, "Reputation" },
   AVQ = { 0.20, 1.00, 0.60, "Quest credit" },
+  DROP = { 0.40, 0.70, 1.00, "Dungeon drop" }, BOE = { 0.12, 1.00, 0.00, "BoE: buy on the AH or farm it" },
+  QUEST = { 1.00, 0.82, 0.00, "Quest reward" }, VENDOR = { 0.91, 0.77, 0.42, "Vendor" },
+  CRAFT = { 1.00, 0.60, 0.20, "Crafted" }, T05 = { 0.72, 0.52, 1.00, "Tier 0.5 hand-in" },
 }
 local ICON = {
   done = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t",
@@ -662,7 +671,7 @@ local function DrawNav(nxt)
   for pi, p in ipairs(G.phases) do
     local total, doneN = 0, 0
     for _, s in ipairs(p.steps) do
-      if not s.every then total = total + 1; if R.StepDone(s) then doneN = doneN + 1 end end
+      if not s.every and not s.info then total = total + 1; if R.StepDone(s) then doneN = doneN + 1 end end
     end
     local col = doneN == total and COL.done or COL.head
     y = Put(navPool, "nav", navChild, NAV_W, y,
@@ -1073,11 +1082,17 @@ function R.PrintNext(key)
 end
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "PLAYER_XP_UPDATE" }) do
+-- Bag and gear changes too: the BiS guide ticks items you own. One redraw per burst.
+for _, e in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "PLAYER_XP_UPDATE",
+                     "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
+local redrawQueued
 ev:SetScript("OnEvent", function()
-  if win and win:IsShown() and C_Timer then C_Timer.After(0.5, Redraw) end
+  if win and win:IsShown() and C_Timer and not redrawQueued then
+    redrawQueued = true
+    C_Timer.After(0.5, function() redrawQueued = false; Redraw() end)
+  end
 end)
 
 

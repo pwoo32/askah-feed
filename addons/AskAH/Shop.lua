@@ -171,6 +171,7 @@ end
 -- AskQuest guides open in AskQuest's own windows (they tick themselves).
 local AQ = {
   { key = "60", label = "Road to 60", what = "Step-by-step 56-60: Mount Hyjal, every dungeon quest, Onyxia/UBRS/Scholomance keys, Tier 0.5, raids. Ticks itself from your quest log." },
+  { key = "bis", label = "Prot BiS (where to get it)", what = "Every pre-raid BiS piece step by step: boss and dungeon wing, drop chance, quest giver and coordinates, vendor and price, recipe and mats, and which pieces are BoE so you can buy them on the AH. Ticks what you own. Needs AskQuest 0.9.11." },
   { key = "av", label = "Alterac Valley", what = "Fastest Stormpike rep plan: route, your job in the match, rewards, time to Exalted, and the match tracker." },
 }
 

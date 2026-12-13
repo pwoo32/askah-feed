@@ -560,6 +560,9 @@ local HELP = {
     { "60", "or: route - step-by-step 56-60 plan: Hyjal, every dungeon quest, Onyxia/UBRS/Scholomance keys, Tier 0.5, raids; ticks itself" },
     { "next", "print the next step of the Road to 60 and pin it on your map" },
   } },
+  { "Prot BiS", {
+    { "bis", "where to get every pre-raid BiS piece: boss, drop chance, quest giver, vendor, recipe, BoE/AH; ticks what you own" },
+  } },
   { "Alterac Valley", {
     { "av", "Fastest Stormpike Exalted: step-by-step window with coordinates, auto-ticks and a rep bar" },
     { "av plan", "the old one-page AV plan text" },
@@ -594,6 +597,10 @@ SlashCmdList.ASKQUEST = function(msg)
   end
   if (lower == "60" or lower == "route" or lower == "road" or lower == "road to 60" or lower == "attune" or lower == "attunements") and ns.Route then
     ns.Route.Toggle()
+    return
+  end
+  if (lower == "bis" or lower == "gear" or lower == "prot bis") and ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.bis then
+    ns.Route.Toggle("bis")
     return
   end
   if lower == "next" and ns.Route then
