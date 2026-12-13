@@ -4,21 +4,26 @@
 -- bank) are ticked and dropped from the plan.
 --
 -- In WoW: Forever the Tier 0.5 chain (Deliana, Ironforge, level 58) trades the
--- 8 Battlegear of Valor pieces for a TANK version of Heroism (you pick tank or
--- melee at each hand-in). Those pieces beat every dungeon drop in their slot,
--- so the route is: collect all 8 Valor pieces, then upgrade them.
+-- Battlegear of Valor pieces for a TANK version of Heroism (you pick tank or
+-- melee at each hand-in). Valor pieces are chain inputs and useful interim
+-- gear; exact slot value depends on the current Forever item data and your set.
 --
--- Sources (read 2026-12-10; the slot picks are the consensus, see B.PRERAID):
---   ForeverDungeonJournal Systems/Tier05Chain.lua (steps, items, tank versions)
---   outof.games/forever items 226865-226872 (tank Heroism stats)
---   LootGuard Forever Prot Warrior BiS (updated 2026-12-07)
---     https://www.lootguard.de/en/forever/bis/warrior/protection
---   timesaver.gg Forever Prot pre-raid BiS (updated 2026-12-09)
---   wowbis.app Forever Prot (verified 2026-12-07; lists Heroism for 55-60)
---   wowtbc.gg/warcraftforever Prot BiS, Method (2026-11-30), ConquestCapped (2026-12-08),
---   RankedBoost (2026-11-28); Undermine Reals: Method, Mobalytics, ConquestCapped
--- Drop sources checked against ForeverDungeonJournal Data/Dungeons.lua.
--- Barrow Deeps and Hyjal Summit opened 2026-12-09; no site has their loot yet.
+-- Sources (read 2026-12-11; separate client-seen data from classic-derived
+-- acquisition claims in docs/Prot-Warrior-BiS.md):
+--   TheForeverEra Prot pre-raid BiS, client build 1.60.1.71346 (Dec 9)
+--     https://theforeverera.com/en/bis/warrior/protection/pre-raid/
+--   WoWhead Forever Protection Warrior BiS (balanced/defensive/offensive sets,
+--     threat effects and raid uncertainty):
+--     https://www.wowhead.com/forever/guide/classes/warrior/protection/bis-gear
+--   Method (Nov 30; pre-raid section still marked WIP):
+--     https://www.method.gg/wow-forever/class-guides/protection-warrior/bis-gear-and-stats
+--   METAMMO live client item score, build 1.60.1.71346 (Dec 9; some sources
+--     unknown, so used for candidate discovery, not as a route):
+--     https://metammo.com/wow-forever/bis/protection-warrior
+--   ForeverDungeonJournal Systems/Tier05Chain.lua for Warrior quest steps;
+--   current addon AskQuest Route.lua for its detailed step-by-step sequence.
+-- Drop rates/quests marked Classic-derived by source sites are not Forever
+-- confirmation. Never infer Barrow Deeps/Hyjal drops from Classic lists.
 local _, ns = ...
 
 local B = {}
@@ -27,65 +32,168 @@ ns.BiS = B
 -- Valor (Tier 0) pieces: the currency for Tier 0.5.
 -- { itemID, name, reqLevel, source, step }
 B.VALOR = {
-  { 16735, "Bracers of Valor", 52, "BoE (AH) / LBRS & UBRS trash", 1 },
-  { 16736, "Belt of Valor", 53, "BoE (AH) / Stratholme trash", 2 },
-  { 16737, "Gauntlets of Valor", 54, "BoE (AH) / Stratholme: Ramstein", 2 },
-  { 16734, "Boots of Valor", 54, "Scholomance: Kirtonos the Herald", 3 },
-  { 16732, "Legplates of Valor", 56, "Stratholme Undead: Baron Rivendare", 3 },
-  { 16733, "Spaulders of Valor", 55, "UBRS: Warchief Rend Blackhand", 3 },
-  { 16731, "Helm of Valor", 57, "Scholomance: Darkmaster Gandling", 4 },
-  { 16730, "Breastplate of Valor", 58, "UBRS: General Drakkisath", 4 },
+  { 16735, "Bracers of Valor", 52, "BoE (AH) / LBRS & UBRS trash (Classic-derived source; verify in game)", 1 },
+  { 16736, "Belt of Valor", 53, "BoE (AH) / Stratholme trash (Classic-derived source; verify in game)", 2 },
+  { 16737, "Gauntlets of Valor", 54, "BoE (AH) / Stratholme: Ramstein (Classic-derived source; verify in game)", 2 },
+  { 16734, "Boots of Valor", 54, "Scholomance: Kirtonos (Classic-derived source; verify in game)", 3 },
+  { 16732, "Legplates of Valor", 56, "Stratholme Undead: Baron Rivendare (Classic-derived source; verify in game)", 3 },
+  { 16733, "Spaulders of Valor", 55, "UBRS: Rend (Classic-derived source; verify in game)", 3 },
+  { 16731, "Helm of Valor", 57, "Scholomance: Darkmaster Gandling (Classic-derived source; verify in game)", 4 },
+  { 16730, "Breastplate of Valor", 58, "UBRS: General Drakkisath (Classic-derived source; verify in game)", 4 },
 }
 
--- Consensus of 7 Forever lists (read 2026-12-10): wowtbc.gg, Method (Nov 30),
--- ConquestCapped (Dec 8), LootGuard (Dec 7), timesaver.gg (Dec 9),
--- wowbis.app (Dec 7), RankedBoost (Nov 28, crafted-heavy). "n/3" = how many of
--- the three newest full lists (wowtbc, Method, ConquestCapped) pick it.
+-- Practical targets, not one mathematically universal BiS set. Progression
+-- choices prefer tank stats and obtainable sources; see the companion doc for
+-- alternatives, item-effect caveats, faction/level gates, and uncertainty.
 -- { slot, itemID, name, reqLevel, source, alternatives }
 B.PRERAID = {
-  { "Head", 226869, "Faceguard of Heroism", 58, "Tier 0.5 step 4 (Helm of Valor). 2/3", "Lionheart Helm (Method), Enchanted Thorium Helm (BS)" },
-  { "Neck", 275736, "Horn of Ve'han", 60, "Quest: Work Well Done (Mount Hyjal). 3/3", "Tooth of Gnarr (UBRS), Medallion of Grand Marshal Morris (BoE)" },
-  { "Shoulder", 226867, "Pauldrons of Heroism", 58, "Tier 0.5 step 3 (Spaulders of Valor). 2/3", "Stockade Pauldrons (BoE)" },
-  { "Back", 272415, "Stalwart Cloak", 60, "Pix Xizzix, Booty Bay: 75 Undermine Reals. 3/3", "Redoubt Cloak (DM North tribute)" },
-  { "Chest", 226872, "Chestguard of Heroism", 58, "Tier 0.5 step 4 (Breastplate of Valor). Lists split: wowtbc and Method take the melee Breastplate of Heroism (more threat), ConquestCapped the tank Chestguard (+9 Def)", "Deathbone Chestplate (Scholo)" },
-  { "Wrist", 226865, "Wristguards of Heroism", 58, "Tier 0.5 step 1 (Bracers of Valor). 3/3", "Sentinel's Wristguards (BS)" },
-  { "Hands", 226870, "Handguards of Heroism", 58, "Tier 0.5 step 2 (Gauntlets of Valor). 2/3", "Deathbone Gauntlets (Scholo)" },
-  { "Waist", 272403, "Valiant's Waistguard", 60, "Pix Xizzix: 100 Undermine Reals. 2/3", "Waistguard of Heroism (T0.5 step 2, ConquestCapped's pick)" },
-  { "Legs", 13498, "Handcrafted Mastersmith Leggings", 58, "UBRS: Goraluk Anvilcrack. 2/3", "Legguards of Heroism (T0.5 step 3, ConquestCapped's pick)" },
-  { "Feet", 226871, "Sabatons of Heroism", 58, "Tier 0.5 step 3 (Boots of Valor). 3/3", "Deathbone Sabatons (Scholo)" },
-  { "Ring", 272408, "Cutthroat's Signet", 60, "Pix Xizzix: 75 Undermine Reals. 2/3", "Ring of Awareness (75 Reals, +9 Def, ConquestCapped)" },
-  { "Ring", 19325, "Don Julio's Band", 60, "Alterac Valley, Exalted. 2/3", "Band of the Steadfast Hero (Scholo: Kormok), Naglering" },
-  { "Trinket", 272437, "Adaptive Combat Assistant", 60, "Pix Xizzix: 125 Undermine Reals. 3/3", "Defender's Grip Stabilizer (125 Reals), Force of Will" },
-  { "Trinket", 18466, "Royal Seal of Eldre'Thalas", 58, "Quest: Codex of Defense (DM North library). 3/3", "Mark of Tyranny (UBRS quest), Force of Will" },
-  { "Main hand", 11684, "Ironfoe", 55, "BRD: Emperor Dagran Thaurissan (Method)", "Persuader (BS, wowtbc), Felstriker (UBRS Rend, ConquestCapped), Dal'Rend's Sacred Charge" },
-  { "Shield", 19321, "The Immovable Object", 60, "Alterac Valley, Exalted. 2/3", "Draconian Deflector (UBRS Drakkisath, ConquestCapped's pick)" },
-  { "Ranged", 18323, "Satyr's Bow", 57, "DM East: Zevrim Thornhoof (wowtbc)", "Carapace Spine Crossbow (Strat UD), Gorewood Bow (EPL quest)" },
+  { "Head", 226869, "Faceguard of Heroism", 0, "Warrior Tier 0.5: Saving the Best for Last; chain quest needs level 58", "Lionheart Helm (hit/threat, no stamina), Enchanted Thorium Helm (Blacksmithing)" },
+  { "Neck", 11755, "Verek's Collar", 51, "Verek, Blackrock Depths; Forever item data seen, drop source is Classic-derived", "Talisman of Evasion (13177, Voone, LBRS, req. 55); Horn of Ve'han (level-60 Work Well Done quest)" },
+  { "Shoulder", 226867, "Pauldrons of Heroism", 0, "Warrior Tier 0.5: Anthion's Parting Words; chain quest needs level 58", "Shoulders of Glory (280903, level 60 Blacksmithing craft, +10 Expertise); Spaulders of Valor (16733) until upgraded" },
+  { "Back", 272415, "Stalwart Cloak", 60, "Pix Xizzix, Booty Bay: 75 Undermine Reals", "Redoubt Cloak (+15 Stamina/+7 Defense; req. 58; Gordok Tribute source Classic-derived); crafted Shifting Cloak; Howler's Furs for threat" },
+  { "Chest", 226872, "Chestguard of Heroism", 0, "Warrior Tier 0.5: Saving the Best for Last; chain quest needs level 58", "Breastplate of Heroism trades defense for threat; Ornate Adamantium Breastplate (In Dreams)" },
+  { "Wrist", 226865, "Wristguards of Heroism", 0, "Warrior Tier 0.5: An Earnest Proposition; chain quest needs level 58", "Bracers of Valor (16735) until upgraded; Berserker Bracers from Silverwing rep (offensive)" },
+  { "Hands", 226870, "Handguards of Heroism", 0, "Warrior Tier 0.5: Just Compensation; chain quest needs level 58", "Sentinel's Gloves (250552; req. 50, Blacksmithing 250, +11 Defense/+16 Stamina); new Forever craft" },
+  { "Waist", 226866, "Waistguard of Heroism", 0, "Warrior Tier 0.5: Just Compensation; chain quest needs level 58", "Sentinel's Waistguard (250572; req. 50, BS 250, +10 Defense/+14 Stamina); new Forever craft; Valiant's Waistguard (272403, 100 Reals)" },
+  { "Legs", 12935, "Warmaster Legguards", 58, "Warchief Rend Blackhand, Upper Blackrock Spire; item seen in Forever, source/drop rate Classic-derived", "Legguards of Heroism (226868; no item req, T0.5 chain level 58); Legplates of Vigilance (Jarien, Stratholme; source Classic-derived); Mastersmith Leggings (13498, Goraluk, UBRS)" },
+  { "Feet", 226871, "Sabatons of Heroism", 0, "Warrior Tier 0.5: Anthion's Parting Words; chain quest needs level 58", "Boots of Valor (16734) until upgraded" },
+  { "Ring", 22680, "Band of Resolution", 0, "+18 Stamina/+5 Defense; level-60 Friend of the Dawn quest (quest source Classic-derived)", "Band of the Steadfast Hero (22331, Kormok, req. 57; Classic-derived source); Ring of Demonic Potency (Alzzin, Dire Maul; Forever item seen, source Classic-derived)" },
+  { "Ring", 272408, "Cutthroat's Signet", 60, "Pix Xizzix: 75 Undermine Reals", "Don Julio's Band (Stormpike Exalted) is a threat option; use a defensive ring when that is the gap" },
+  { "Trinket", 18466, "Royal Seal of Eldre'Thalas", 58, "Quest: Codex of Defense, Dire Maul North", "Defensive/on-use trinket you own; check boss/biome damage before swapping. Horde-only Mark of Tyranny is not an Alliance route." },
+  { "Trinket", 272437, "Adaptive Combat Assistant", 60, "Pix Xizzix: 125 Undermine Reals; threat/throughput choice", "Use a survival trinket when incoming damage is the limiting factor; source lists disagree on a single pair" },
+  { "Main hand", 279261, "Greenhammer", 60, "Blacksmithing 300; Plans: Greenhammer. Swing Timer phase-1 sim picks it in its balanced model.", "Ironfoe (11684, BRD Emperor; extra-attack proc, drop source Classic-derived); Iceblade Hacker (Ras Frostwhisper; proc changed in Forever); Sageblade (reliable craft candidate)" },
+  { "Shield", 19321, "The Immovable Object", 60, "Stormpike Guard, Alterac Valley Exalted", "Evergreen Shield (279262, level-60 BS 300 craft; sim pick); Draconian Deflector (12602, General Drakkisath, UBRS; Classic-derived source)" },
+  { "Ranged", 13359, "Carapace Spine Crossbow", 56, "Nerub'enkan, Stratholme; item seen in Forever, source/drop rate Classic-derived", "Willey's Portable Howitzer (Forever item seen; source Classic-derived); Satyr's Bow (18323, Zevrim, Dire Maul East; source Classic-derived)" },
 }
 
--- Undermine Reals: dropped by level 55+ dungeon bosses once per boss per day,
--- only after you take "Show Me the Money!" from Pix Xizzix (Booty Bay, 28.4 75.8).
--- Gear needs level 60. Sources: Method (Dec 1), Mobalytics (Nov 30), ConquestCapped.
+-- Undermine Reals: eligible dungeon bosses level 52+ drop them once daily.
+-- The level-55 quest must be active when a new Real is looted. (Wowhead, Nov 26)
 B.REAL_ID = 226404
 B.REALS = { { 272415, 75 }, { 272403, 100 }, { 272408, 75 }, { 272437, 125 } }
 
--- Level 60 raids (LootGuard). Barrow Deeps / Hyjal: loot not published yet.
+-- Observed Forever raid candidates (Dec 11), not a ranked or complete set.
 B.RAID = {
-  { "Head", 16963, "Helm of Wrath", "Onyxia's Lair" },
-  { "Neck", 18205, "Eskhandar's Collar", "Onyxia's Lair" },
-  { "Ring", 18813, "Ring of Binding", "Onyxia's Lair" },
-  { "Main hand", 17075, "Vis'kag the Bloodletter", "Onyxia's Lair" },
+  { "Head", 0, "Warrior helm token", "Onyxia; observed Forever loot" },
+  { "Neck", 18205, "Eskhandar's Collar", "Onyxia; observed Forever loot" },
+  { "Ring", 18813, "Ring of Binding", "Onyxia; observed Forever loot" },
+  { "Main hand", 17075, "Vis'kag the Bloodletter", "Onyxia; observed Forever loot" },
+  { "Chest", 0, "Ironoak Breastplate; Dynastic Breastplate", "Hyjal: Bandalar / Ancient of Decay; observed Forever loot" },
+  { "Waist", 0, "Rootbound Girdle", "Ancient of Decay, Hyjal; observed Forever loot" },
+  { "Legs", 0, "Legguards of the Last Stand", "Time-Lost Battalion, Hyjal; observed Forever loot" },
+  { "Shoulder", 0, "Pauldrons of Zin-Azshari; Drake Root Pauldrons", "Time-Lost Battalion / Nythus, Hyjal; observed Forever loot" },
+  { "Head / feet", 0, "Helm of the Empty Vessel; Monolith Sabatons", "Gharalis, Hyjal; observed Forever loot" },
+  { "Shield", 0, "Crystalline Rampart; Barrow Bastion", "Barrow Deeps; observed Forever loot" },
 }
 
 -- Runs in order: Valor pieces first (they become Heroism; every chain step
--- needs them), then the rest. Every 55+ boss also drops Undermine Reals.
+-- needs them), then the rest. Eligible level-52+ dungeon bosses may drop Reals.
 -- { name, level, { item ids (Valor or BiS) }, note }
 B.RUNS = {
-  { "Stratholme Undead", 56, { 16732 }, "Baron. ~8 Reals/hr. Tier 0.5 step 3 needs a 45-minute Baron run later." },
-  { "Scholomance", 56, { 16734, 16731 }, "Kirtonos (Boots of Valor), Gandling (Helm of Valor, 57). Best Reals: ~11/hr." },
-  { "Upper Blackrock Spire", 58, { 16733, 16730, 13498 }, "Rend: Spaulders of Valor. Drakkisath: Breastplate of Valor. Goraluk: Mastersmith Leggings. Needs the key from LBRS." },
-  { "Blackrock Depths", 56, { 11684 }, "Emperor: Ironfoe. For Tier 0.5 later: Lord Incendius and Theldren (Ring of Law)." },
-  { "Dire Maul East + North", 58, { 18323, 18466 }, "Zevrim: Satyr's Bow. North: Codex of Defense quest in the library (Royal Seal)." },
+  { "Blackrock Depths", 55, { 11755, 11684 }, "Level-55 route: compare Verek's Collar (Forever item stats; Classic-derived drop source) with your current neck. Ironfoe from Emperor is a long-term proc target, not mandatory; source is Classic-derived, not server-confirmed." },
+  { "Lower Blackrock Spire", 55, { 13177 }, "War Master Voone: Talisman of Evasion (requires 55; Forever stats seen, drop source Classic-derived). Also work toward the UBRS key quest chain." },
+  { "Scholomance", 56, { 16734, 16731 }, "Kirtonos (Valor boots), Gandling (Valor helm; 57 req). Kormok is a ring candidate at 57. Respect group/wing readiness." },
+  { "Stratholme", 56, { 16732, 16737, 13359 }, "Baron: Valor legs; Ramstein: Valor gloves and ring candidate; Nerub'enkan: ranged crossbow. Complete the timed Baron step only when its quest is active." },
+  { "Upper Blackrock Spire", 58, { 16733, 16730, 12935, 13498 }, "Rend: Valor spaulders and Warmaster Legguards. Drakkisath: Valor chest and Draconian Deflector. Goraluk: Mastersmith Leggings. Requires key; plan for the group." },
+  { "Dire Maul East + North", 58, { 18323, 18466 }, "East: Zevrim's Satyr's Bow; North: Codex of Defense quest for Royal Seal. These are separate wings/objectives." },
+  { "Tier 0.5 Warrior chain", 58, { 226865, 226866, 226867, 226868, 226869, 226870, 226871, 226872 }, "The Heroism items themselves have no level requirement; chain quests require level 58. Follow the active AskQuest guide and choose tank rewards for survival. ConquestCapped and Forever quest tables keep Three Kings (8961), with Executor Asharell in Burning Steppes; a Wowhead guide conflicts, so verify the live quest objective. Gather only active-step materials." },
 }
+
+-- Common Fury PvP target profile: 17/34/0, dual-wield, without Piercing Howl.
+-- Top-player gear is a useful target set, not a single mandatory loadout.
+-- Forever item presence/stat data is distinguished from Classic-derived drops.
+B.FURY_PVP_DW = {
+  spec = "fury-pvp",
+  label = "Fury PvP 17/34/0 dual wield",
+  slots = {
+    { slot = "Head", items = {
+      { id = 12640, name = "Lionheart Helm", kind = "target", source = "Blacksmithing craft; current Forever item data", note = "Expensive; compare stamina-heavy PvP helm if you need survivability." },
+    } },
+    { slot = "Neck", items = {
+      { id = 15411, name = "Mark of Fordring", kind = "target", source = "In Dreams quest reward; item/source route is Classic-derived" },
+    } },
+    { slot = "Shoulder", items = {
+      { id = 272637, name = "Premier Mortarplate Shoulders", kind = "target", source = "Forever item 272637 is current-client data; acquisition route needs in-game confirmation" },
+      { id = 12610, name = "Runic Plate Shoulders", kind = "alternative", source = "Classic-derived dungeon/craft data; verify availability" },
+    } },
+    { slot = "Back", items = {
+      { id = 272414, name = "Howler's Furs", kind = "target", source = "Forever item 272414; acquisition route needs in-game confirmation" },
+    } },
+    { slot = "Chest", items = {
+      { id = 252484, name = "Timbermaw Tunic", kind = "target", source = "Forever item 252484; reputation/craft route needs in-game confirmation" },
+      { id = 16730, name = "Breastplate of Valor", kind = "step", source = "Stratholme/UBRS source is Classic-derived; interim plate" },
+    } },
+    { slot = "Wrist", items = {
+      { id = 12936, name = "Battleborn Armbraces", kind = "target", source = "Classic-derived source; verify in-game" },
+    } },
+    { slot = "Hands", items = {
+      { id = 15063, name = "Devilsaur Gauntlets", kind = "target", source = "Leatherworking craft; classic-derived recipe, verify current recipe/materials" },
+      { id = 250552, name = "Sentinel's Gloves", kind = "alternative", source = "New Forever Blacksmithing craft; req. 50, recipe access needs in-game confirmation" },
+    } },
+    { slot = "Waist", items = {
+      { id = 272403, name = "Valiant's Waistguard", kind = "target", source = "Undermine Reals vendor; 100 Reals, level 60 item" },
+      { id = 250572, name = "Sentinel's Waistguard", kind = "alternative", source = "New Forever Blacksmithing craft; req. 50, recipe access needs in-game confirmation" },
+    } },
+    { slot = "Legs", items = {
+      { id = 15062, name = "Devilsaur Leggings", kind = "target", source = "Leatherworking craft; classic-derived recipe, verify current recipe/materials" },
+    } },
+    { slot = "Feet", items = {
+      { id = 226857, name = "Battleboots of Heroism", kind = "target", source = "Warrior Tier 0.5 chain; chain requires level 58; Forever item stats confirmed" },
+    } },
+    { slot = "Ring", items = {
+      { id = 19325, name = "Don Julio's Band", kind = "target", source = "Stormpike Guard Exalted; verify current vendor reward" },
+      { id = 272408, name = "Cutthroat's Signet", kind = "target", source = "Undermine Reals vendor; 75 Reals, level 60 item" },
+    } },
+    { slot = "Main hand", items = {
+      { id = 12940, name = "Dal'Rend's Sacred Charge", kind = "target", source = "Upper Blackrock Spire; drop source/rate is Classic-derived" },
+      { id = 11684, name = "Ironfoe", kind = "alternative", source = "Blackrock Depths Emperor; source/proc behavior not Forever-verified" },
+      { id = 17705, name = "Thrash Blade", kind = "step", source = "Quest reward; source/route is Classic-derived, good earlier comparison target" },
+    } },
+    { slot = "Off hand", items = {
+      { id = 12939, name = "Dal'Rend's Tribal Guardian", kind = "target", source = "Upper Blackrock Spire; drop source/rate is Classic-derived" },
+      { id = 17705, name = "Thrash Blade", kind = "alternative", source = "Quest reward; source/route is Classic-derived; use only if it beats current off-hand" },
+    } },
+    { slot = "Trinket", items = {
+      { id = 13965, name = "Blackhand's Breadth", kind = "target", source = "Upper Blackrock Spire quest reward; classic-derived route, verify current" },
+      { id = 22321, name = "Heart of Wyrmthalak", kind = "target", source = "Lower Blackrock Spire boss; drop source/rate is Classic-derived" },
+    } },
+    { slot = "Ranged", items = {
+      { id = 19107, name = "Bloodseeker", kind = "target", source = "Alterac Valley reputation reward; verify rank/vendor gate in-game" },
+    } },
+  },
+}
+
+-- Shared lookup for tooltip annotations. Preserve Prot slot names and expose
+-- named alternatives with explicit item IDs; prose-only alternatives cannot
+-- be reliably tagged and are intentionally omitted.
+local function normalizeSpec(spec)
+  spec = tostring(spec or ""):lower():gsub("_", "-")
+  if spec == "prot" or spec == "protection" or spec == "prot-bis" then return "prot" end
+  if spec == "fury-pvp" or spec == "fury" then return "fury-pvp" end
+  return spec
+end
+
+local TOOLTIP_TARGETS = {}
+local function indexTarget(id, spec, kind, name, slot, source)
+  if id and id > 0 then
+    TOOLTIP_TARGETS[spec] = TOOLTIP_TARGETS[spec] or {}
+    TOOLTIP_TARGETS[spec][id] = { kind = kind, name = name, slot = slot, source = source }
+  end
+end
+for _, x in ipairs(B.PRERAID) do
+  indexTarget(x[2], "prot", "target", x[3], x[1], x[5])
+  for name, id in (x[6] or ""):gmatch("([%w'%- ]+)%s*%((%d+)[^)]*%)") do
+    indexTarget(tonumber(id), "prot", "alternative", name:gsub("%s+$", ""), x[1], x[5])
+  end
+end
+for _, x in ipairs(B.FURY_PVP_DW.slots) do
+  for _, item in ipairs(x.items) do
+    indexTarget(item.id, "fury-pvp", item.kind, item.name, x.slot, item.source)
+  end
+end
+function B.TooltipTarget(itemID, spec)
+  local bySpec = TOOLTIP_TARGETS[normalizeSpec(spec)]
+  return bySpec and bySpec[tonumber(itemID)] or nil
+end
 
 -- Tier 0.5 chain (Forever): what each hand-in takes. Step 0 = errands between.
 B.T05 = {
@@ -112,6 +220,8 @@ B.Have = Have
 local info = {}
 for _, x in ipairs(B.PRERAID) do info[x[2]] = { name = x[3], req = x[4], slot = x[1]:lower() } end
 for _, v in ipairs(B.VALOR) do info[v[1]] = { name = v[2], req = v[3], slot = "Valor for Tier 0.5" } end
+info[13177] = { name = "Talisman of Evasion", req = 55, slot = "neck" }
+info[11684] = { name = "Ironfoe", req = 55, slot = "main hand" }
 
 -- The Heroism piece each Valor piece turns into (having it = that Valor is done).
 local UPGRADE = { [16735] = 226865, [16736] = 226866, [16737] = 226870, [16734] = 226871,
@@ -145,6 +255,24 @@ function B.AddEntries(Add, lvl, class)
     Add(T, "Fastest route (next runs)", table.concat(plan, "\n"), "bis gear best in slot route dungeon upgrade prot tank")
   end
 
+  -- A level-aware starting plan: this is deliberately separate from level-60
+  -- BiS so the level requirement is obvious to the owner while gearing now.
+  if lvl >= 50 and lvl < 60 then
+    Add(T, ("Start here at level %d"):format(lvl),
+      "1. Keep a one-hand weapon and shield equipped for dungeon tanking. Upgrade the weakest slot first; don't chase one rare proc weapon while your health/armor is low.\n" ..
+      "2. At level 55, accept Show Me the Money! from Pix Xizzix in Booty Bay (28.4, 75.8) before looting a new Real. Wowhead says eligible dungeon bosses level 52+ can drop Reals once per boss/day; the quest-level gate is separate.\n" ..
+      "3. At 55, compare Verek's Collar (BRD; item 11755, requires 51) and Talisman of Evasion (Voone, LBRS; item 13177, requires 55) with your current neck. Their Forever stats are documented, but those drop sources/rates are Classic-derived and not server-confirmed.\n" ..
+      "4. At 56-58, combine Scholomance, Stratholme and UBRS runs: they supply Valor pieces for Warrior Tier 0.5 and direct upgrades. Choose a run that helps more than one slot.\n" ..
+      "5. Start Tier 0.5 when eligible (level 58 in the current guide); follow the step-by-step AskQuest chain. Pick the tank Heroism option at each relevant hand-in unless you deliberately want the melee threat trade.\n" ..
+      "6. At 60, compare Reals gear, AV rewards and the Mount Hyjal quest reward to your actual set before spending time or currency.",
+      "prot warrior level 55 tank start route level 56 57 58 gearing", true)
+  end
+
+  Add(T, "Tank stats and the 440 question",
+    "Use a set for the job: enough health and armor to survive first, then reliable mitigation, then threat where it doesn't make you too fragile. Stamina above 20 now gives 15 health per point in Forever; Defense adds avoidance/block and reduces crit chance. Expertise to 6.5% dodge soft cap and hit toward the commonly used 8% target are threat/consistency goals, not reasons to wear unsafe gear.\n" ..
+    "440 Defense is the conventional level-63 boss crit-immunity target, not a universal gear order. Defense still adds avoidance/block beyond 440. WoWhead's Forever tank guide says raid damage was not yet established and discusses Shield Block pushing crits off the attack table while its charges remain. Recent players disagree on the practical requirement in newly opened raids. Build defensively, keep Shield Block active, then adjust with your raid lead and healers after seeing the encounter.",
+    "prot tank stamina defense 440 hit expertise crit shield block threat", true)
+
   -- Valor -> Heroism progress
   local have, list = 0, {}
   for _, v in ipairs(B.VALOR) do
@@ -172,8 +300,8 @@ function B.AddEntries(Add, lvl, class)
       rl[#rl + 1] = (got and GREEN or "") .. ("%s (%d)"):format(x and x.name or r[1], r[2]) .. (got and "|r" or "")
     end
     Add(T, ("Undermine Reals: %d of %d"):format(reals, need),
-      "Take \"Show Me the Money!\" from Pix Xizzix in Booty Bay first: bosses of level 55+ dungeons only drop Reals after that, once per boss per day. Save them now; the gear needs level 60.\n" ..
-      table.concat(rl, ", ") .. "\n" .. GREY .. "Best: Scholomance and Stratholme Live (~11/hr), LBRS/UBRS (~9/hr).|r",
+      "Wowhead's Forever guide (Nov 26) says eligible dungeon bosses level 52+ drop Reals once per boss per day (last bosses may drop 3; mini-bosses do not). Show Me the Money! is a separate level-55 quest: accept it before looting a new Real. The listed tank gear requires level 60.\n" ..
+      table.concat(rl, ", "),
       "undermine real reals pix xizzix booty bay currency vendor tarnished", false)
   end
 
@@ -186,8 +314,38 @@ function B.AddEntries(Add, lvl, class)
   end
   Add(T, "Pre-raid BiS by slot", table.concat(slots, "\n"), "bis gear best in slot list prot tank preraid", true)
 
+  Add(T, "How to choose each slot",
+    "Tank-oriented targets: Faceguard, Pauldrons, Chestguard, Wristguards, Handguards, Waistguard, Legguards and Sabatons of Heroism from the Warrior Tier 0.5 chain. Collect Valor first; the exact required Valor pieces appear in the chain step. For chest, the Heroism Chestguard is the defensive pick; Breastplate of Heroism is a deliberate threat trade.\n" ..
+    "Direct dungeon candidates: Verek's Collar (BRD, req. 51), Talisman of Evasion (LBRS, req. 55), Band of the Steadfast Hero (Scholomance, req. 57), Warmaster Legguards (UBRS, req. 58), Royal Seal of Eldre'Thalas (Codex of Defense, DM North), and Draconian Deflector (UBRS). Drop sources based on Classic data need an in-game confirmation.\n" ..
+    "End-game alternatives: Stalwart Cloak and the listed Reals pieces from Pix Xizzix; The Immovable Object and Don Julio's Band at Stormpike Exalted; Horn of Ve'han from Work Well Done in Mount Hyjal at 60. The AV ring is an offensive choice, not a required tank item. Don't use the Horde-only Mark of Tyranny quest as an Alliance recommendation.",
+    "prot bis heroism tier 0.5 shield cloak ring neck legs dungeon item sources", true)
+
   local raid = {}
   for _, x in ipairs(B.RAID) do raid[#raid + 1] = ("%s: %s %s(%s)|r"):format(x[1], x[3], GREY, x[4]) end
-  raid[#raid + 1] = GREY .. "Barrow Deeps and Hyjal Summit loot isn't published yet (opened Dec 9).|r"
+  raid[#raid + 1] = GREY .. "These are observed raid-loot candidates, not a ranked or complete tank BiS set. WoWForeverRaid reports sampled live drops through Dec 11 across Hyjal; Barrow coverage is partial, with final prison bosses lacking observations. Check current item effects and assigned role before treating any as an upgrade.|r"
   Add(T, "Raid BiS (60)", table.concat(raid, "\n"), "bis raid onyxia barrow deeps hyjal", true)
+
+  -- Separate damage PvP profile. This is gear guidance for the popular DW
+  -- build, not a change to the Protection plan above.
+  local F = "Fury PvP"
+  local furyLines = {}
+  for _, slot in ipairs(B.FURY_PVP_DW.slots) do
+    local targets = {}
+    for _, item in ipairs(slot.items) do
+      targets[#targets + 1] = (item.kind == "target" and YELLOW or GREY) .. item.name .. "|r" ..
+        (item.kind ~= "target" and (" [" .. item.kind .. "]") or "")
+    end
+    furyLines[#furyLines + 1] = slot.slot .. ": " .. table.concat(targets, " / ")
+  end
+  Add(F, "17/34/0 dual-wield PvP gear targets", table.concat(furyLines, "\n") ..
+    "\nThese are practical targets inferred from current top-player gear samples, not a proven 17/34-only BiS ranking. Several acquisition routes are Classic-derived; confirm drops, recipes and rank gates in game. Current Forever item data and route confidence are documented in the companion guide.",
+    "fury warrior pvp gear bis 17 34 0 dual wield targets", true)
+  Add(F, "Fury PvP gearing route",
+    "Build: 17/34/0 dual wield, without Piercing Howl. At level 58, don't wait for a complete level-60 set: use your strongest two one-handers, keep enough stamina for battleground survival, and replace weak slots as they come.\n" ..
+    "1. Start the reliable craft/reputation tracks: Lionheart Helm (Blacksmith), Devilsaur set (Leatherworking), and Stormpike rewards. Check the live recipe, materials and faction/rank gates before spending gold.\n" ..
+    "2. Target the Dal'Rend pair from UBRS when the group is ready; it is a set-based dual-wield target seen on current Fury ladders, but the loot route/rate is Classic-derived. Ironfoe is a proc alternative, not a guaranteed upgrade: compare its observed Forever proc behavior and your actual weapon pair.\n" ..
+    "3. Use current-client Forever alternatives as stepping stones: Sentinel's Gloves/Waistguard are level-50 crafts; Heroism boots require starting the level-58 T0.5 chain. At 60, Valiant's Waistguard and Cutthroat's Signet cost 100 and 75 Undermine Reals; accept Show Me the Money! before looting new Reals.\n" ..
+    "4. For PvP trinkets, use Blackhand's Breadth plus a second damage or survival trinket that you actually own; the sampled Heart of Wyrmthalak is not a mandatory pick. Alliance can use its own PvP insignia; don't follow Horde-only reward instructions.\n" ..
+    "Top-player samples combine specs and gear situations. Use target labels as a shopping/upgrade shortlist, not as an automatic slot-score result. Forever item-seen evidence does not confirm the Classic-derived drop/quest routes.",
+    "fury warrior pvp route level 58 gearing dual wield dal rend 17 34 0", true)
 end

@@ -25,19 +25,25 @@ function ns.DungeonLead(id)
   local c = leadCache[id]
   if c ~= nil then return c or nil end
   local q = ns.quests[id]
+  local ownKind = (ns.QuestieKind and ns.QuestieKind(id)) or (q and q[F.KIND]) or 0
   local found = false
-  if q and q[F.KIND] ~= 2 then
+  if q and ownKind ~= 2 then
     local cur, seen = id, { [id] = true }
     for _ = 1, 40 do
       local nxt = ns.chainNext and ns.chainNext[cur]
       if not nxt and ns.QuestieField then
-        local b = ns.QuestieField(cur, "breadcrumbForQuestId")
-        if type(b) == "number" and b > 0 then nxt = b end
+        local chained = ns.QuestieField(cur, "nextQuestInChain")
+        if type(chained) == "number" and chained > 0 then nxt = chained end
+        if not nxt then
+          local b = ns.QuestieField(cur, "breadcrumbForQuestId")
+          if type(b) == "number" and b > 0 then nxt = b end
+        end
       end
       if not nxt or seen[nxt] then break end
       seen[nxt] = true
       local nq = ns.quests[nxt]
-      if nq and nq[F.KIND] == 2 then found = nxt; break end
+      local nextKind = (ns.QuestieKind and ns.QuestieKind(nxt)) or (nq and nq[F.KIND]) or 0
+      if nextKind == 2 then found = nxt; break end
       cur = nxt
     end
   end

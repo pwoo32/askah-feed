@@ -61,12 +61,14 @@ function ns.Money(c)
   return table.concat(out, " ")
 end
 
--- Gold: Blizzard API data first, then what you saw in game, then the database.
+-- Gold: what the game showed, then the Blizzard API, then the bundled database.
 local function Gold(id, q)
+  local learned = AskQuestDB.liveQuestData and AskQuestDB.liveQuestData[id]
+  if learned and learned.gold ~= nil then return learned.gold end
+  local seen = AskQuestDB.gold and AskQuestDB.gold[id]
+  if seen ~= nil then return seen end
   local api = ns.blizzGold and ns.blizzGold[id]
   if api then return api end
-  local seen = AskQuestDB.gold and AskQuestDB.gold[id]
-  if seen then return seen end
   return q[GOLD]
 end
 ns.Gold = Gold
@@ -176,6 +178,41 @@ local function QuestieField(id, field)
 end
 
 ns.QuestieField = QuestieField
+local questKindCache = {}
+function ns.QuestieKind(id)
+  if questKindCache[id] ~= nil then return questKindCache[id] or nil end
+  if not questieDB then QuestieField(id, "name") end
+  if not questieDB then return nil end
+
+  -- Prefer Questie's semantic predicates and constants; tag IDs can vary by
+  -- client flavor and Questie applies its own Forever corrections.
+  for _, method in ipairs({ "IsDungeonQuest", "IsRaidQuest" }) do
+    if type(questieDB[method]) == "function" then
+      local ok, value = pcall(questieDB[method], id)
+      if ok and value then questKindCache[id] = 2; return 2 end
+    end
+  end
+  if type(questieDB.IsGroupQuest) == "function" then
+    local ok, value = pcall(questieDB.IsGroupQuest, id)
+    if ok and value then questKindCache[id] = 1; return 1 end
+  end
+
+  local tag
+  if type(questieDB.GetQuestTagInfo) == "function" then
+    local ok, value = pcall(questieDB.GetQuestTagInfo, id)
+    if ok and type(value) == "number" then tag = value end
+  end
+  local ids = questieDB.questTagIds or {}
+  if tag ~= nil and ids.ELITE ~= nil and tag == ids.ELITE then questKindCache[id] = 1; return 1 end
+  if tag ~= nil and ((ids.DUNGEON ~= nil and tag == ids.DUNGEON)
+      or (ids.RAID ~= nil and tag == ids.RAID)
+      or (ids.RAID_10 ~= nil and tag == ids.RAID_10)
+      or (ids.RAID_25 ~= nil and tag == ids.RAID_25)) then
+    questKindCache[id] = 2; return 2
+  end
+  if tag ~= nil then questKindCache[id] = false end
+  return nil
+end
 function ns.HasQuestie()
   if not questieDB then QuestieField(7, "name") end -- loads it if Questie is ready
   return questieDB ~= nil

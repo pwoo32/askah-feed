@@ -19,7 +19,7 @@ with auction house and game data.
 | `tools/road-to-60/` | Generates AskQuest's `Route.lua` and the Road to 60 doc from Questie's Forever database |
 | `research/` | Early quest XP/gold research (superseded by the live data) |
 | `docs/API.md` | Blizzard API, data branch URLs, credentials, running the feed |
-| `AskAH/Feed/`, `AskQuest/QuestData.lua` | The feed scripts the cloud runs (keep `AskStatic.ps1` identical to `addons/AskAH/Feed/AskStatic.ps1`) |
+| `AskAH/Feed/`, `AskQuest/QuestData.lua` | The feed scripts the cloud runs (the only copies) |
 | `.github/workflows/feed.yml`, `.github/feed-once.sh` | The cloud feed |
 | `pc/` | Sync scripts for the PC (same as `addons/AskAH/Feed/`) |
 

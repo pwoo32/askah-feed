@@ -56,7 +56,24 @@ local function Money(c) return ns.Data.Money(c) end
 
 local function Vendor(itemID)
   local sell = select(11, try(GII, itemID))
-  return (type(sell) == "number" and sell > 0) and sell or nil
+  if type(sell) == "number" then
+    if sell > 0 then
+      -- GetItemInfo may only know a vendor price after the client has seen
+      -- that item. Keep the positive price in SavedVariables so Deals can
+      -- still compare it on later visits/sessions when the client cache is cold.
+      if AskAHDB then
+        AskAHDB.vendorPrices = AskAHDB.vendorPrices or {}
+        AskAHDB.vendorPrices[itemID] = sell
+      end
+      return sell
+    end
+    -- A known zero is meaningful: don't resurrect an older positive value.
+    if AskAHDB and AskAHDB.vendorPrices then
+      AskAHDB.vendorPrices[itemID] = nil
+    end
+    return nil
+  end
+  return AskAHDB and AskAHDB.vendorPrices and AskAHDB.vendorPrices[itemID]
 end
 
 local function NameOf(itemID, e)

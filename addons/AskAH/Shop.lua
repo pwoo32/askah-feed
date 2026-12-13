@@ -168,7 +168,7 @@ local function Topics()
   return order, by
 end
 
--- AskQuest's guides open in AskQuest's own windows (they tick themselves).
+-- AskQuest guides open in AskQuest's own windows (they tick themselves).
 local AQ = {
   { key = "60", label = "Road to 60", what = "Step-by-step 56-60: Mount Hyjal, every dungeon quest, Onyxia/UBRS/Scholomance keys, Tier 0.5, raids. Ticks itself from your quest log." },
   { key = "av", label = "Alterac Valley", what = "Fastest Stormpike rep plan: route, your job in the match, rewards, time to Exalted, and the match tracker." },
@@ -270,7 +270,7 @@ end
 -------------------------------------------------------------------------------
 -- Window
 -------------------------------------------------------------------------------
-local win, scroll, child, side, bar, copyBox
+local win, scroll, child, side, bar, copyBox, mini
 local pools, used = { head = {}, text = {}, item = {} }, {}
 local sideRows = {}
 local current      -- the Build() result on screen
@@ -397,6 +397,7 @@ local function Selected()
   return list[1], list
 end
 
+-- A single selection opens AskQuest's existing live checklist.
 local function OpenAQ(g)
   if SlashCmdList and SlashCmdList.ASKQUEST then
     local ok, err = pcall(SlashCmdList.ASKQUEST, g.data.key)
@@ -423,8 +424,9 @@ local function PaintSide(list, cur)
         AskAHDB.shopGuide = self.g.key
         if self.g.kind == "prof" then AskAHDB.shopProf = self.g.data.name end
         sel, res, pending, wantSearch = nil, nil, nil, nil
-        if self.g.kind == "aq" then OpenAQ(self.g) end
+        if scroll and self.g.kind ~= "prof" then scroll:SetVerticalScroll(0) end
         Refresh()
+        if self.g.kind == "aq" then OpenAQ(self.g) end
       end)
       sideRows[i] = b
     end
@@ -454,7 +456,7 @@ local function PaintSide(list, cur)
   side:SetHeight(math.max(y, 10))
 end
 
--- A Guide-tab topic or an AskQuest guide, as text.
+-- A Guide-tab topic or an AskQuest guide summary, as text.
 local function TextGuide(g, w)
   local y = 4
   local h = Take("head")
@@ -468,11 +470,10 @@ local function TextGuide(g, w)
       out[#out + 1] = e.a
       out[#out + 1] = ""
     end
-  else
+  elseif g.kind == "aq" then
     out[#out + 1] = g.data.what
     out[#out + 1] = ""
-    out[#out + 1] = MUTED .. "It opens in AskQuest's own window, where the steps tick themselves. Click it in the list again (or type /aq " ..
-      g.data.key .. ") to bring that window back." .. R0
+    out[#out + 1] = MUTED .. "The quest-aware guide is open in AskQuest. It tracks completed steps as you play." .. R0
   end
   local f = Take("text")
   f.text:SetWidth(w - 16)
@@ -876,6 +877,35 @@ local function ShowCopy(text)
   copyBox.eb:HighlightText()
 end
 
+local function EnsureMini()
+  if mini then return end
+  mini = CreateFrame("Button", "AskAHShopRestoreButton", UIParent, "UIPanelButtonTemplate")
+  mini:SetSize(82, 26)
+  local p = AskAHDB.shopMiniPos
+  if p and p[1] and p[2] and p[3] then mini:SetPoint(p[1], UIParent, p[1], p[2], p[3])
+  else mini:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 24, -180) end
+  mini:SetText("AskAH")
+  mini:SetFrameStrata("DIALOG")
+  mini:SetClampedToScreen(true)
+  mini:SetMovable(true)
+  mini:RegisterForDrag("LeftButton")
+  mini:SetScript("OnDragStart", mini.StartMoving)
+  mini:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, _, x, y = self:GetPoint(1)
+    AskAHDB.shopMiniPos = { point, x, y }
+  end)
+  mini:SetScript("OnClick", function() S.Show() end)
+  mini:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Reopen AskAH Full guide")
+    GameTooltip:AddLine("Drag this button to move it.", 0.93, 0.86, 0.64)
+    GameTooltip:Show()
+  end)
+  mini:SetScript("OnLeave", GameTooltip_Hide)
+  mini:Hide()
+end
+
 function S.Export()
   if not current then return end
   local names = {}
@@ -922,6 +952,24 @@ local function Create()
   win:SetFrameStrata("HIGH")
   win:SetToplevel(true)
   ST.Skin(win, "AskAH |cffffffffFull guide|r", 34)
+  if win.closeButton then
+    -- X closes and dismisses the guide. The Min button below is the path that
+    -- leaves the one-click restore button visible.
+    win.closeButton:SetScript("OnClick", function()
+      win:Hide()
+      if mini then mini:Hide() end
+    end)
+  end
+
+  local minimize = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+  minimize:SetSize(48, 22)
+  minimize:SetPoint("TOPRIGHT", -118, -7)
+  minimize:SetText("Min")
+  minimize:SetScript("OnClick", function()
+    EnsureMini()
+    win:Hide()
+    mini:Show()
+  end)
 
   local scan = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
   scan:SetSize(80, 22)
@@ -994,10 +1042,12 @@ local function Create()
     Refresh()
   end)
   tinsert(UISpecialFrames, "AskAHShopWindow")
+  win:SetScript("OnHide", function() EnsureMini():Show() end)
 end
 
 function S.Show(prof)
   if not win then Create() end
+  if mini then mini:Hide() end
   if prof and prof ~= "" then
     for _, g in ipairs(S.Guides()) do
       local name = g.kind == "prof" and g.data.name or g.label

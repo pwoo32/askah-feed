@@ -30,13 +30,11 @@ local function LearnSelected()
   local id = index and index > 0 and LogQuest(index)
   if id and id > 0 then
     local choices, fixed = ns.LiveRewards("log")
-    ns.Learn(id, choices, fixed)
-    if GetQuestLogRewardMoney then
-      local money = GetQuestLogRewardMoney()
-      if money and money > 0 then
-        AskQuestDB.gold = AskQuestDB.gold or {}
-        AskQuestDB.gold[id] = money
-      end
+    local money = GetQuestLogRewardMoney and GetQuestLogRewardMoney()
+    ns.LearnLiveQuest(id, choices, fixed, nil, money)
+    if type(money) == "number" and money >= 0 then
+      AskQuestDB.gold = AskQuestDB.gold or {}
+      AskQuestDB.gold[id] = money
     end
   end
 end
@@ -77,13 +75,13 @@ local function LiveFromGiver()
   local id = GetQuestID and GetQuestID()
   if not id or id == 0 then return end
   local choices, fixed = ns.LiveRewards("quest")
-  ns.Learn(id, choices, fixed)
   local live = {
     choices = choices, fixed = fixed,
     money = GetRewardMoney and GetRewardMoney() or nil,
     xp = GetRewardXP and GetRewardXP() or nil,
     title = GetTitleText and GetTitleText() or nil,
   }
+  ns.LearnLiveQuest(id, choices, fixed, live.xp, live.money)
   return id, live
 end
 
