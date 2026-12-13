@@ -151,6 +151,123 @@ local PHASES = {
   } },
 }
 
+-- ---------------------------------------------------------------------------
+-- Every quest behind a BiS piece, step by step. The lines come from Road to 60
+-- (Route.lua, built from Forever's QuestieDB): each chain is the target quest plus
+-- all its prerequisites (Forever's pany/pall data), in Road to 60's order, with the
+-- unrelated quests of each hub filtered out. So the giver, coordinates, objective
+-- and turn-in on every line are the same Forever data /aq 60 uses.
+local R = ns.Route
+local RQ = R.QI or {}
+local ROUTE = {}
+for _, p in ipairs(R.PHASES or {}) do for _, s in ipairs(p.steps or {}) do ROUTE[s.id] = s end end
+
+local function Chain(...)
+  local seen = {}
+  local function go(q)
+    if seen[q] then return end
+    seen[q] = true
+    local qi = RQ[q]
+    if not qi then return end
+    for _, x in ipairs(qi.pall or {}) do go(x) end
+    if qi.pany and qi.pany[1] then go(qi.pany[1]) end
+  end
+  for i = 1, select("#", ...) do go(select(i, ...)) end
+  return seen
+end
+
+-- A Road to 60 step cut down to the quests in `set` (nil = keep everything).
+local function Borrow(rid, set, o)
+  local s = ROUTE[rid]
+  if not s then return nil end
+  o = o or {}
+  local walk, q = {}, {}
+  for _, w in ipairs(o.pre or {}) do walk[#walk + 1] = w end
+  for _, w in ipairs(s.walk or {}) do
+    local ids = {}
+    for _, id in ipairs(w[3] or {}) do if not set or set[id] then ids[#ids + 1] = id end end
+    if not set or #ids > 0 then walk[#walk + 1] = { w[1], w[2], ids, w[4], w[5] } end
+  end
+  for _, w in ipairs(o.post or {}) do walk[#walk + 1] = w end
+  for _, id in ipairs(s.q or {}) do if not set or set[id] then q[#q + 1] = id end end
+  if #walk == 0 and #q == 0 then return nil end
+  return { id = "bis_" .. rid, tag = o.tag or "QUEST", title = o.title or s.title, text = o.text or s.text, q = q,
+           at = o.at or s.at, where = o.where or s.where, why = o.why or s.why, warn = o.warn or s.warn,
+           walk = walk, check = o.check }
+end
+
+local function Steps(list)
+  local out = {}
+  for _, s in ipairs(list) do if s then out[#out + 1] = s end end
+  return out
+end
+
+local SCHOLO = Chain(5505)
+local SEAL = Chain(4743)
+local T05 = Chain(84202)
+local HORN = Chain(93848)
+
+local function ValorDone(...) for i = 1, select("#", ...) do if not Has(select(i, ...)) then return false end end return true end
+
+local KEYS = { title = "Dungeon keys: the quests that open UBRS and Scholomance", lvl = "55-58", lead = "Three Valor pieces and your BiS legs are behind locked doors. Someone in your group needs each key; doing it yourself means you never wait for one. These are the same Forever quest steps as /aq 60.", steps = Steps({
+  { id = "bis_k_scholo0", tag = "KEY", title = "Scholomance key 0: Clear the Way, All Along the Watchtowers", text = "Commander Ashlam Valorfist at Chillwind Camp, Western Plaguelands (42.7, 84.0) gives both. All Along the Watchtowers unlocks the key chain.", q = { 5092, 5097 }, at = { WPL, 42.7, 84.0, "Commander Ashlam Valorfist" }, why = "Forever's quest data lists All Along the Watchtowers as the first step of the Scholomance key.", walk = { { "Talk to Commander Ashlam Valorfist and accept: Clear the Way.", "a", { 5092 }, { WPL, 42.7, 84.0, "Commander Ashlam Valorfist" }, nil }, { "Clear the Way: kill 10 Skeletal Flayers and 10 Slavering Ghouls in Sorrow Hill.", "d", { 5092 }, { WPL, 38, 56, "Sorrow Hill" }, nil }, { "Go to Commander Ashlam Valorfist and turn in: Clear the Way.", "t", { 5092 }, { WPL, 42.7, 84.0, "Commander Ashlam Valorfist" }, nil }, { "Talk to Commander Ashlam Valorfist and accept: All Along the Watchtowers.", "a", { 5097 }, { WPL, 42.7, 84.0, "Commander Ashlam Valorfist" }, nil }, { "All Along the Watchtowers: stand in each tower doorway in Andorhal with the Beacon Torch: Tower One (40, 72), Tower Two (42, 66), Tower Three (44, 63), Tower Four (47, 71).", "d", { 5097 }, { WPL, 40, 72, "Andorhal Tower One" }, nil }, { "Go to Commander Ashlam Valorfist and turn in: All Along the Watchtowers.", "t", { 5097 }, { WPL, 42.7, 84.0, "Commander Ashlam Valorfist" }, nil } } },
+  Borrow("sc1", SCHOLO, { tag = "KEY", title = "Scholomance key 1: Scholomance, Skeletal Fragments" }),
+  Borrow("sc2", SCHOLO, { tag = "KEY", title = "Scholomance key 2: Mold Rhymes With..., Fire Plume Forged" }),
+  Borrow("sc3", SCHOLO, { tag = "KEY", title = "Scholomance key 3: Araj's Scarab, The Key to Scholomance" }),
+  Borrow("brs1", SEAL, { tag = "KEY", title = "UBRS key 1: Seal of Ascension (three LBRS gems)" }),
+  Borrow("brs4", SEAL, { tag = "KEY", title = "UBRS key 2: Seal of Ascension (Emberstrife)" }),
+  { id = "bis_k_strat", tag = "KEY", title = "Stratholme service gate: Key to the City", text = "Not a quest. The Key to the City drops from Magistrate Barthilas on the Live side of Stratholme. Anyone in the group with it opens the service gate for the Undead side (Baron, Ramstein, Nerub'enkan).", where = STRAT_UD, why = "Without it you enter through the Live side and walk all the way round.", check = function() return Count(12382) > 0 end, walk = { { "Kill Magistrate Barthilas (Stratholme Live side) and loot the Key to the City.", "g", {}, nil, function() return Count(12382) > 0 end } } },
+  { id = "bis_k_dm", tag = "KEY", title = "Dire Maul: the Crescent Key", text = "Not a quest. Pusillin in Dire Maul East runs from you through the wing; catch and kill him for the Crescent Key. It opens Dire Maul West and North, which you need for the Codex of Defense turn-in and the tribute run.", where = DM, why = "Codex of Defense is turned in inside Dire Maul West.", check = function() return Count(18249) > 0 end, walk = { { "Talk to Pusillin in Dire Maul East, chase him to the end of the wing and kill him; loot the Crescent Key.", "g", {}, nil, function() return Count(18249) > 0 end } } },
+}) }
+
+local T05PHASE = { title = "Tier 0.5: every quest, Valor into Heroism", lvl = "58", lead = "Deliana in Ironforge (43.6, 52.7) trades your Valor pieces for the Heroism set, tank version. Every quest of the chain is below in order, with giver, objective and turn-in. Pick the TANK reward at each hand-in.", steps = Steps({
+  Borrow("t05a", T05, { tag = "T05", title = "Tier 0.5 part 1: Deliana and Mux -> Wristguards, Handguards, Waistguard", why = "Bracers of Valor become Wristguards of Heroism; Belt + Gauntlets of Valor become Handguards and Waistguard.", check = function() return Has(226865) and Has(226870) end,
+    pre = { { "Have Bracers of Valor, Belt of Valor and Gauntlets of Valor (all three are BoE: the AH works).", "g", {}, nil, function() return ValorDone(16735, 16736, 16737) end } } }),
+  Borrow("t05b", T05, { tag = "T05", title = "Tier 0.5 part 2: Anthion and the 45-minute Baron -> Pauldrons, Legguards, Sabatons", why = "Boots, Legplates and Spaulders of Valor become the Heroism shoulders, legs and feet.", check = function() return Has(226867) and Has(226871) end,
+    pre = { { "Have Boots of Valor, Legplates of Valor and Spaulders of Valor.", "g", {}, nil, function() return ValorDone(16734, 16732, 16733) end } } }),
+  Borrow("t05c", T05, { tag = "T05", title = "Tier 0.5 part 3: Bodley and Lord Valthalak -> Faceguard, Chestguard", why = "Helm and Breastplate of Valor become Faceguard and Chestguard of Heroism: the end of the chain.", check = function() return Has(226869) and Has(226872) end,
+    warn = "Wowhead Forever says the Three Kings of Flame part is no longer required; a commenter says it still is. Forever's quest data still lists it. Check your quest log before farming the three bosses.",
+    pre = { { "Have Helm of Valor and Breastplate of Valor.", "g", {}, nil, function() return ValorDone(16731, 16730) end } } }),
+}) }
+
+local HORNPHASE = { title = "Horn of Ve'han: every quest of the Hyjal chain", lvl = "56-60", lead = "Your BiS neck is the reward of Work Well Done at the end of Mount Hyjal's Wild Gods story. These are only the quests that lead to it (Forever's prerequisite data), in order. Other Hyjal quests are in /aq 60.", steps = Steps({
+  Borrow("hy5", HORN, { title = "Horn 1: The Dying God (Velician)", text = "Velician in Mount Hyjal starts the Wild Gods story that ends in Work Well Done.", why = "First quest of the Horn of Ve'han chain." }),
+  Borrow("hy5b", HORN, { title = "Horn 2: Curious Crow, Ketharas and Moonglade", text = "The Curious Crow and Ketharas send you to Moonglade and back. Ends with The Pact and The Capricious Corvid, then Heading Up the Mountain to the Wild God Jereman.", why = "These unlock the four Wild Gods." }),
+  Borrow("hy6", HORN, { title = "Horn 3: Wild Gods in the Cradle of Tranquility", text = "Jereman sends you to Marrosis (Stolen Life) and Renalard (Ashes of the Legion Ascent).", why = "Stolen Life and Ashes of the Legion Ascent are both needed for The Staff of the Mountain." }),
+  Borrow("hy7", HORN, { title = "Horn 4: Skylord Omnuron, A Bit of the Sky", text = "At the Shrine of Aviana: Taking to New Heights, then A Bit of the Sky.", why = "The third piece Ketharas needs before he gives The Staff of the Mountain." }),
+  Borrow("hy9", HORN, { tag = "QUEST", title = "Horn 5: Summit of Eternity, Ve'han's Fall, Work Well Done", text = "The Staff of the Mountain from Ketharas, then Tiala Whitemane at the Summit of Eternity: Paying Back the Pact, Ve'han's Fall (elite: bring 2-3 people), and Work Well Done back to Ketharas. Pick Horn of Ve'han.", why = "The reward choice includes Horn of Ve'han, BiS neck on every Forever list.", check = function() return QD(93848) end }),
+}) }
+
+local QUESTSPHASE = { title = "Other BiS quests", lvl = "55-60", lead = "The remaining quest rewards, with every step.", steps = Steps({
+  Borrow("dm2", Chain(7499), { title = "Codex of Defense -> Royal Seal of Eldre'Thalas", text = "The Codex of Defense drops at random in Dire Maul (or buy it on the AH; it binds when equipped). Right-click it, then bring it to Lorekeeper Kildrath in the Athenaeum, Dire Maul West (you need the Crescent Key, 300 Lockpicking or a Seaforium Charge to get in).", where = DM, why = "BiS trinket.", check = function() return Has(18466) end }),
+  { id = "bis_q_av", tag = "REP", title = "Alterac Valley: every Stormpike quest (/aq av)", text = "The Immovable Object and Don Julio's Band need Stormpike Exalted. Every AV quest (Proving Grounds, the insignia ranks, Remember Alterac Valley!, Concerted Efforts...) is step by step in /aq av, with coordinates and ticks.", where = "Type /aq av", why = "Quests are the fastest early Stormpike rep.", check = function() return Has(19321) and Has(19325) end, walk = { { "Type /aq av and follow it to Exalted.", "g", {}, nil, function() return Has(19321) and Has(19325) end } } },
+}) }
+
+-- Put the chains in the guide: keys after the overview, the full Tier 0.5 chain in
+-- place of the four hand-in summaries, the Horn chain and other quests before the
+-- level-60 shopping, and drop the short Horn step there.
+do
+  local out = {}
+  for _, ph in ipairs(PHASES) do
+    if ph.title:find("^Tier 0.5") then
+      if #T05PHASE.steps > 0 then out[#out + 1] = T05PHASE else out[#out + 1] = ph end
+    elseif ph.title:find("^At level 60") then
+      if #HORNPHASE.steps > 0 then
+        out[#out + 1] = HORNPHASE
+        local keep = {}
+        for _, s in ipairs(ph.steps) do if s.id ~= "bis_horn" then keep[#keep + 1] = s end end
+        ph.steps = keep
+      end
+      if #QUESTSPHASE.steps > 0 then out[#out + 1] = QUESTSPHASE end
+      out[#out + 1] = ph
+    else
+      out[#out + 1] = ph
+      if ph.title == "Know the plan" and #KEYS.steps > 0 then out[#out + 1] = KEYS end
+    end
+  end
+  PHASES = out
+end
+
 local function Header()
   local have = 0
   for _, s in ipairs(SLOTS) do if SlotDone(s) then have = have + 1 end end
