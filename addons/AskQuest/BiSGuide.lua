@@ -285,7 +285,16 @@ ns.Route.Register({
   title = "Prot Warrior BiS: where to get every piece",
   foot = "Drop chances are Classic data (Forever hasn't published its own). Items tick when they're in your bags, bank or equipped.  Right-click a step to tick it by hand.",
   phases = PHASES,
-  qi = {},
+  -- The two Chillwind quests that open the Scholomance key aren't in /aq 60's data, so the
+  -- quest list gets their giver here (Commander Ashlam Valorfist, Chillwind Camp).
+  qi = {
+    [5092] = { name = "Clear the Way", what = "Kill 10 Skeletal Flayers and 10 Slavering Ghouls in Sorrow Hill.",
+      givers = { { 10838, "Commander Ashlam Valorfist", WPL, 42.7, 84.0 } }, enders = { { 10838, "Commander Ashlam Valorfist", WPL, 42.7, 84.0 } },
+      pany = {}, pall = {}, pnames = {} },
+    [5097] = { name = "All Along the Watchtowers", what = "Stand in each of the four tower doorways in Andorhal with the Beacon Torch.",
+      givers = { { 10838, "Commander Ashlam Valorfist", WPL, 42.7, 84.0 } }, enders = { { 10838, "Commander Ashlam Valorfist", WPL, 42.7, 84.0 } },
+      pany = {}, pall = {}, pnames = {} },
+  },
   header = Header,
 })
 

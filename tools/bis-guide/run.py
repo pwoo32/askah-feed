@@ -17,7 +17,7 @@ NS.Commas = function(n) return tostring(math.floor(n)) end
 AskQuestDB = {}''')
 def load(f, extra=''):
     comp(open(A+f,encoding='utf-8').read()+extra, f)('AskQuest', L.globals().NS)
-load('Style.lua'); load('Route.lua', '\nR._Select = Select\n'); load('BiSGuide.lua')
+load('Style.lua'); load('Route.lua', '\nR._Select = Select\nR._List = function(v) listMode = v; Redraw() end\nR._Rows = function() local t = {} for i = 1, qlUsed do local r = qlPool[i]; t[#t + 1] = (r.name:GetText() or "") .. " | " .. (r.cols[1]:GetText() or "") .. " | " .. (r.cols[2]:GetText() or "") .. " | " .. (r.cols[3]:GetText() or "") end return t end\n'); load('BiSGuide.lua')
 L.execute(r'''
 local R = NS.Route
 assert(R.GUIDES.bis, "bis not registered")
@@ -27,6 +27,12 @@ local function walk(label)
   print(label .. ": drew " .. n .. " steps")
 end
 R.Toggle("bis")
+R._List(true)
+local rows = R._Rows()
+print("quest list rows:", #rows, "quests:", #R.QuestList())
+for i = 1, 8 do print("  " .. rows[i]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "*")) end
+assert(#R.QuestList() > 60, "quest list too short")
+R._List(false)
 print("header:", select(4, R.GUIDES.bis.header()))
 print("next:", (R.NextStep()).id)
 walk("empty bags")
@@ -43,6 +49,9 @@ for _, s in ipairs(NS.BiSGuide.SLOTS) do if s[2] > 0 then ITEMS[s[2]] = 1 end en
 DONE[93848] = true
 print("header full:", select(4, R.GUIDES.bis.header()))
 walk("full bags")
+R._List(true); print("list rows when all done:", #R._Rows())
+AskQuestDB.route.hideDone = true; R._List(true); print("list rows, done hidden:", #R._Rows()); AskQuestDB.route.hideDone = nil
+R.Toggle("road"); R._List(true); print("road to 60 quest list rows:", #R._Rows()); R.Toggle("bis")
 R.PrintNext("bis")
 R.Toggle("road"); R.Toggle("bis"); print("ALL OK")
 ''')
