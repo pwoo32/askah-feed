@@ -22,6 +22,13 @@
 --     https://metammo.com/wow-forever/bis/protection-warrior
 --   ForeverDungeonJournal Systems/Tier05Chain.lua for Warrior quest steps;
 --   current addon AskQuest Route.lua for its detailed step-by-step sequence.
+-- 2026-12-13: PRERAID rewritten with exact sources (boss, wing, Classic drop
+--   chance, quest giver and coordinates, vendor price, recipe mats, BoE) after
+--   re-reading Wowhead Forever (Nov 29), TheForeverEra (Dec 10), Method's Horn
+--   of Ve'han guide, warcraft.wiki.gg and Forever's QuestieDB data. Fixed the
+--   crossbow ID (18738, was 13359). Band of Resolution dropped: its Argent Dawn
+--   quest is not in Forever's quest data. The step-by-step version is AskQuest's
+--   BiSGuide.lua (/aq bis).
 -- Drop rates/quests marked Classic-derived by source sites are not Forever
 -- confirmation. Never infer Barrow Deeps/Hyjal drops from Classic lists.
 local _, ns = ...
@@ -47,23 +54,23 @@ B.VALOR = {
 -- alternatives, item-effect caveats, faction/level gates, and uncertainty.
 -- { slot, itemID, name, reqLevel, source, alternatives }
 B.PRERAID = {
-  { "Head", 226869, "Faceguard of Heroism", 0, "Warrior Tier 0.5: Saving the Best for Last; chain quest needs level 58", "Lionheart Helm (hit/threat, no stamina), Enchanted Thorium Helm (Blacksmithing)" },
-  { "Neck", 11755, "Verek's Collar", 51, "Verek, Blackrock Depths; Forever item data seen, drop source is Classic-derived", "Talisman of Evasion (13177, Voone, LBRS, req. 55); Horn of Ve'han (level-60 Work Well Done quest)" },
-  { "Shoulder", 226867, "Pauldrons of Heroism", 0, "Warrior Tier 0.5: Anthion's Parting Words; chain quest needs level 58", "Shoulders of Glory (280903, level 60 Blacksmithing craft, +10 Expertise); Spaulders of Valor (16733) until upgraded" },
-  { "Back", 272415, "Stalwart Cloak", 60, "Pix Xizzix, Booty Bay: 75 Undermine Reals", "Redoubt Cloak (+15 Stamina/+7 Defense; req. 58; Gordok Tribute source Classic-derived); crafted Shifting Cloak; Howler's Furs for threat" },
-  { "Chest", 226872, "Chestguard of Heroism", 0, "Warrior Tier 0.5: Saving the Best for Last; chain quest needs level 58", "Breastplate of Heroism trades defense for threat; Ornate Adamantium Breastplate (In Dreams)" },
-  { "Wrist", 226865, "Wristguards of Heroism", 0, "Warrior Tier 0.5: An Earnest Proposition; chain quest needs level 58", "Bracers of Valor (16735) until upgraded; Berserker Bracers from Silverwing rep (offensive)" },
-  { "Hands", 226870, "Handguards of Heroism", 0, "Warrior Tier 0.5: Just Compensation; chain quest needs level 58", "Sentinel's Gloves (250552; req. 50, Blacksmithing 250, +11 Defense/+16 Stamina); new Forever craft" },
-  { "Waist", 226866, "Waistguard of Heroism", 0, "Warrior Tier 0.5: Just Compensation; chain quest needs level 58", "Sentinel's Waistguard (250572; req. 50, BS 250, +10 Defense/+14 Stamina); new Forever craft; Valiant's Waistguard (272403, 100 Reals)" },
-  { "Legs", 12935, "Warmaster Legguards", 58, "Warchief Rend Blackhand, Upper Blackrock Spire; item seen in Forever, source/drop rate Classic-derived", "Legguards of Heroism (226868; no item req, T0.5 chain level 58); Legplates of Vigilance (Jarien, Stratholme; source Classic-derived); Mastersmith Leggings (13498, Goraluk, UBRS)" },
-  { "Feet", 226871, "Sabatons of Heroism", 0, "Warrior Tier 0.5: Anthion's Parting Words; chain quest needs level 58", "Boots of Valor (16734) until upgraded" },
-  { "Ring", 22680, "Band of Resolution", 0, "+18 Stamina/+5 Defense; level-60 Friend of the Dawn quest (quest source Classic-derived)", "Band of the Steadfast Hero (22331, Kormok, req. 57; Classic-derived source); Ring of Demonic Potency (Alzzin, Dire Maul; Forever item seen, source Classic-derived)" },
-  { "Ring", 272408, "Cutthroat's Signet", 60, "Pix Xizzix: 75 Undermine Reals", "Don Julio's Band (Stormpike Exalted) is a threat option; use a defensive ring when that is the gap" },
-  { "Trinket", 18466, "Royal Seal of Eldre'Thalas", 58, "Quest: Codex of Defense, Dire Maul North", "Defensive/on-use trinket you own; check boss/biome damage before swapping. Horde-only Mark of Tyranny is not an Alliance route." },
-  { "Trinket", 272437, "Adaptive Combat Assistant", 60, "Pix Xizzix: 125 Undermine Reals; threat/throughput choice", "Use a survival trinket when incoming damage is the limiting factor; source lists disagree on a single pair" },
-  { "Main hand", 279261, "Greenhammer", 60, "Blacksmithing 300; Plans: Greenhammer. Swing Timer phase-1 sim picks it in its balanced model.", "Ironfoe (11684, BRD Emperor; extra-attack proc, drop source Classic-derived); Iceblade Hacker (Ras Frostwhisper; proc changed in Forever); Sageblade (reliable craft candidate)" },
-  { "Shield", 19321, "The Immovable Object", 60, "Stormpike Guard, Alterac Valley Exalted", "Evergreen Shield (279262, level-60 BS 300 craft; sim pick); Draconian Deflector (12602, General Drakkisath, UBRS; Classic-derived source)" },
-  { "Ranged", 13359, "Carapace Spine Crossbow", 56, "Nerub'enkan, Stratholme; item seen in Forever, source/drop rate Classic-derived", "Willey's Portable Howitzer (Forever item seen; source Classic-derived); Satyr's Bow (18323, Zevrim, Dire Maul East; source Classic-derived)" },
+  { "Head", 226869, "Faceguard of Heroism", 0, "Tier 0.5 hand-in 4: Saving the Best for Last, Deliana, Ironforge (43.6, 52.7); needs Helm of Valor (Gandling, Scholomance) + Breastplate of Valor (Drakkisath, UBRS); chain needs level 58", "Lionheart Helm (12640; BoE Blacksmithing craft, buy on the AH; threat, no stamina)" },
+  { "Neck", 0, "Horn of Ve'han", 60, "Mount Hyjal quest Work Well Done (Tiala Whitemane, Summit of Eternity 68.8, 50.6 -> Ketharas 73.3, 81.9)", "Verek's Collar (11755; Verek, BRD, about 12%); Talisman of Evasion (13177; War Master Voone, LBRS, about 20%)" },
+  { "Shoulder", 226867, "Pauldrons of Heroism", 0, "Tier 0.5 hand-in 3: Anthion's Parting Words; needs Spaulders of Valor (Rend, UBRS, about 19.8%)", "Spaulders of Valor (16733) until upgraded" },
+  { "Back", 272415, "Stalwart Cloak", 60, "Pix Xizzix, Booty Bay (28.5, 75.9): 75 Undermine Reals", "Redoubt Cloak (18495; Gordok Tribute chest, Dire Maul North tribute run, about 24.8%)" },
+  { "Chest", 226872, "Chestguard of Heroism", 0, "Tier 0.5 hand-in 4: Saving the Best for Last; needs Breastplate of Valor (Drakkisath, UBRS, about 7%)", "Breastplate of the Chromatic Flight (12895; quest to Jeziba, Chromatic Carapace from Gyth about 1%)" },
+  { "Wrist", 226865, "Wristguards of Heroism", 0, "Tier 0.5 hand-in 1: An Earnest Proposition (15 Winterspring Blood Samples, 20g, Bracers of Valor)", "Bracers of Valor (16735; BoE, buy on the AH or Quartermaster Zigris, LBRS)" },
+  { "Hands", 226870, "Handguards of Heroism", 0, "Tier 0.5 hand-in 2: Just Compensation; needs Belt + Gauntlets of Valor (both BoE)", "Sentinel's Gloves (250552; Blacksmithing 250, req. 50); Gauntlets of Valor (16737; BoE, Ramstein, Stratholme)" },
+  { "Waist", 272403, "Valiant's Waistguard", 60, "Pix Xizzix, Booty Bay: 100 Undermine Reals", "Waistguard of Heroism (226866; Tier 0.5 hand-in 2); Sentinel's Waistguard (250572; Blacksmithing 250)" },
+  { "Legs", 12935, "Warmaster Legguards", 58, "Warchief Rend Blackhand, Upper Blackrock Spire, about 19.8% (Classic data)", "Handcrafted Mastersmith Leggings (13498; Goraluk Anvilcrack, UBRS); Legguards of Heroism (226868; Tier 0.5); Legplates of Vigilance (22328; Jarien, Stratholme, about 20%)" },
+  { "Feet", 226871, "Sabatons of Heroism", 0, "Tier 0.5 hand-in 3: Anthion's Parting Words; needs Boots of Valor (Kirtonos, Scholomance)", "Furbolg Berserker's Boots (287033; BoE, Blackmaw Hold trash, buy on the AH)" },
+  { "Ring", 272408, "Cutthroat's Signet", 60, "Pix Xizzix, Booty Bay: 75 Undermine Reals", "Band of the Steadfast Hero (22331; Kormok, Scholomance, summoned with the Tier 0.5 brazier, about 20%)" },
+  { "Ring", 19325, "Don Julio's Band", 60, "Thanthaldis Snowgleam, AV entrance (Alterac Mountains 39.5, 81.7): Stormpike Exalted, about 76g", "Band of Flesh (13373; Ramstein, Stratholme, about 14.7%)" },
+  { "Trinket", 18466, "Royal Seal of Eldre'Thalas", 58, "Quest Codex of Defense: the Codex (18357, BoE, drops in Dire Maul or buy on the AH) to Lorekeeper Kildrath, Dire Maul West", "A defensive on-use trinket you own" },
+  { "Trinket", 272437, "Adaptive Combat Assistant", 60, "Pix Xizzix, Booty Bay: 125 Undermine Reals", "A survival trinket when incoming damage is the problem" },
+  { "Main hand", 279261, "Greenhammer", 60, "Blacksmithing 300: 16 Heavy Thorium Bar, 1 Legionite Bar, 2 Malleable Essence of Nature (plans source not public yet)", "Ironfoe (11684; Emperor Dagran Thaurissan, BRD, under 1-2%)" },
+  { "Shield", 19321, "The Immovable Object", 60, "Thanthaldis Snowgleam, AV entrance: Stormpike Exalted, about 80g", "Draconian Deflector (12602; General Drakkisath, UBRS); Evergreen Shield (279262; Blacksmithing 300)" },
+  { "Ranged", 18738, "Carapace Spine Crossbow", 55, "Nerub'enkan, Stratholme Undead side, about 20% (Classic data)", "Satyr's Bow (18323; Zevrim Thornhoof, Dire Maul East); Willey's Portable Howitzer (13380; Cannon Master Willey, Stratholme Live, about 20%)" },
 }
 
 -- Undermine Reals: eligible dungeon bosses level 52+ drop them once daily.
@@ -92,7 +99,7 @@ B.RUNS = {
   { "Blackrock Depths", 55, { 11755, 11684 }, "Level-55 route: compare Verek's Collar (Forever item stats; Classic-derived drop source) with your current neck. Ironfoe from Emperor is a long-term proc target, not mandatory; source is Classic-derived, not server-confirmed." },
   { "Lower Blackrock Spire", 55, { 13177 }, "War Master Voone: Talisman of Evasion (requires 55; Forever stats seen, drop source Classic-derived). Also work toward the UBRS key quest chain." },
   { "Scholomance", 56, { 16734, 16731 }, "Kirtonos (Valor boots), Gandling (Valor helm; 57 req). Kormok is a ring candidate at 57. Respect group/wing readiness." },
-  { "Stratholme", 56, { 16732, 16737, 13359 }, "Baron: Valor legs; Ramstein: Valor gloves and ring candidate; Nerub'enkan: ranged crossbow. Complete the timed Baron step only when its quest is active." },
+  { "Stratholme", 56, { 16732, 16737, 18738 }, "Baron: Valor legs; Ramstein: Valor gloves and ring candidate; Nerub'enkan: ranged crossbow. Complete the timed Baron step only when its quest is active." },
   { "Upper Blackrock Spire", 58, { 16733, 16730, 12935, 13498 }, "Rend: Valor spaulders and Warmaster Legguards. Drakkisath: Valor chest and Draconian Deflector. Goraluk: Mastersmith Leggings. Requires key; plan for the group." },
   { "Dire Maul East + North", 58, { 18323, 18466 }, "East: Zevrim's Satyr's Bow; North: Codex of Defense quest for Royal Seal. These are separate wings/objectives." },
   { "Tier 0.5 Warrior chain", 58, { 226865, 226866, 226867, 226868, 226869, 226870, 226871, 226872 }, "The Heroism items themselves have no level requirement; chain quests require level 58. Follow the active AskQuest guide and choose tank rewards for survival. ConquestCapped and Forever quest tables keep Three Kings (8961), with Executor Asharell in Burning Steppes; a Wowhead guide conflicts, so verify the live quest objective. Gather only active-step materials." },
@@ -182,7 +189,7 @@ end
 for _, x in ipairs(B.PRERAID) do
   indexTarget(x[2], "prot", "target", x[3], x[1], x[5])
   for name, id in (x[6] or ""):gmatch("([%w'%- ]+)%s*%((%d+)[^)]*%)") do
-    indexTarget(tonumber(id), "prot", "alternative", name:gsub("%s+$", ""), x[1], x[5])
+    indexTarget(tonumber(id), "prot", "alternative", name:gsub("^%s+", ""):gsub("%s+$", ""), x[1], x[5])
   end
 end
 for _, x in ipairs(B.FURY_PVP_DW.slots) do
@@ -206,6 +213,10 @@ B.T05 = {
 }
 
 local function Have(id)
+  if id == 0 then -- Horn of Ve'han: no item ID in our data; the quest that gives it is the check
+    local q = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
+    return q and q(93848) and true or false
+  end
   local f = (C_Item and C_Item.GetItemCount) or GetItemCount
   local ok, n = pcall(f, id, true)
   if ok and n and n > 0 then return true end
@@ -233,6 +244,10 @@ function B.AddEntries(Add, lvl, class)
   if class ~= "WARRIOR" or lvl < 50 then return end
   local T = "Prot BiS"
   local GREEN, GREY, YELLOW = "|cff33ff33", "|cff999999", "|cffffd200"
+
+  Add(T, "Step-by-step: where to get every piece (/aq bis)",
+    "Type /aq bis (or pick Prot BiS in the Full guide). It opens a window like the Alterac Valley guide: each piece with its boss and dungeon wing, drop chance, quest giver and coordinates, vendor and price, recipe and materials, and whether it's BoE so you can buy it on the AH. Steps tick themselves when the item is in your bags, bank or equipped. Needs AskQuest 0.9.11.",
+    "bis guide step by step where to get drop chance boe ah aq bis", true)
 
   -- Next runs: the ones with pieces you still need.
   local plan, shown = {}, 0
@@ -317,7 +332,7 @@ function B.AddEntries(Add, lvl, class)
   Add(T, "How to choose each slot",
     "Tank-oriented targets: Faceguard, Pauldrons, Chestguard, Wristguards, Handguards, Waistguard, Legguards and Sabatons of Heroism from the Warrior Tier 0.5 chain. Collect Valor first; the exact required Valor pieces appear in the chain step. For chest, the Heroism Chestguard is the defensive pick; Breastplate of Heroism is a deliberate threat trade.\n" ..
     "Direct dungeon candidates: Verek's Collar (BRD, req. 51), Talisman of Evasion (LBRS, req. 55), Band of the Steadfast Hero (Scholomance, req. 57), Warmaster Legguards (UBRS, req. 58), Royal Seal of Eldre'Thalas (Codex of Defense, DM North), and Draconian Deflector (UBRS). Drop sources based on Classic data need an in-game confirmation.\n" ..
-    "End-game alternatives: Stalwart Cloak and the listed Reals pieces from Pix Xizzix; The Immovable Object and Don Julio's Band at Stormpike Exalted; Horn of Ve'han from Work Well Done in Mount Hyjal at 60. The AV ring is an offensive choice, not a required tank item. Don't use the Horde-only Mark of Tyranny quest as an Alliance recommendation.",
+    "Level 60: Stalwart Cloak, Cutthroat's Signet, Valiant's Waistguard and Adaptive Combat Assistant from Pix Xizzix (375 Reals in all); The Immovable Object and Don Julio's Band at Stormpike Exalted; Horn of Ve'han from Work Well Done in Mount Hyjal. Band of Resolution is left out: its Argent Dawn quest is not in Forever's quest data. Don't use the Horde-only Mark of Tyranny quest as an Alliance recommendation.",
     "prot bis heroism tier 0.5 shield cloak ring neck legs dungeon item sources", true)
 
   local raid = {}

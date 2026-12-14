@@ -360,6 +360,12 @@ local TAG = {
   PVP = { "|cff4da6ff", "Every game" },
   REP = { "|cffffd200", "Reputation" },
   AVQ = { "|cff33ff99", "Quest credit" },
+  DROP = { "|cff66b3ff", "Dungeon drop" },
+  BOE = { "|cff1eff00", "BoE: AH or drop" },
+  QUEST = { "|cffffd200", "Quest reward" },
+  VENDOR = { "|cffe8c46a", "Vendor" },
+  CRAFT = { "|cffff9933", "Crafted" },
+  T05 = { "|cffc080ff", "Tier 0.5" },
 }
 
 -- -------------------------------------------------------------------------
@@ -496,7 +502,7 @@ end
 function R.NextStep()
   for pi, p in ipairs(G.phases) do
     for si, s in ipairs(p.steps) do
-      if not s.every and not R.StepDone(s) then return s, p, pi, si end
+      if not s.every and not s.info and not R.StepDone(s) then return s, p, pi, si end
     end
   end
 end
@@ -568,6 +574,9 @@ local TAGCOL = {
   BIS = { 0.40, 0.70, 1.00, "BiS gear" }, RAID = { 1.00, 0.36, 0.36, "Raid" }, XP = { 0.80, 0.80, 0.80, "Leveling" },
   PVP = { 0.30, 0.65, 1.00, "Every game" }, REP = { 1.00, 0.82, 0.00, "Reputation" },
   AVQ = { 0.20, 1.00, 0.60, "Quest credit" },
+  DROP = { 0.40, 0.70, 1.00, "Dungeon drop" }, BOE = { 0.12, 1.00, 0.00, "BoE: buy on the AH or farm it" },
+  QUEST = { 1.00, 0.82, 0.00, "Quest reward" }, VENDOR = { 0.91, 0.77, 0.42, "Vendor" },
+  CRAFT = { 1.00, 0.60, 0.20, "Crafted" }, T05 = { 0.72, 0.52, 1.00, "Tier 0.5 hand-in" },
 }
 local ICON = {
   done = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t",
@@ -647,8 +656,10 @@ local function StepState(s)
   return "todo"
 end
 
+local listMode
 local function Select(s, p, i)
   selected, selPhase, selIndex = s, p, i
+  listMode = false
   if detScroll then detScroll:SetVerticalScroll(0) end
   Redraw()
 end
@@ -662,7 +673,7 @@ local function DrawNav(nxt)
   for pi, p in ipairs(G.phases) do
     local total, doneN = 0, 0
     for _, s in ipairs(p.steps) do
-      if not s.every then total = total + 1; if R.StepDone(s) then doneN = doneN + 1 end end
+      if not s.every and not s.info then total = total + 1; if R.StepDone(s) then doneN = doneN + 1 end end
     end
     local col = doneN == total and COL.done or COL.head
     y = Put(navPool, "nav", navChild, NAV_W, y,
@@ -776,9 +787,12 @@ local function QuestCard(y, n, id, s)
   return y
 end
 
+local qlPool, qlUsed = {}, 0
 local function DrawDetail(nxt)
   for i = 1, detUsed do detPool[i]:Hide() end
   detUsed = 0
+  for i = 1, qlUsed do qlPool[i]:Hide() end
+  qlUsed = 0
   local s, pi, si = selected, selPhase, selIndex
   if not s then return end
   local p = G.phases[pi]
@@ -871,7 +885,171 @@ local function DrawDetail(nxt)
   detChild:SetHeight(y + 20)
 end
 
-local titleFS
+-- ---- right pane, list mode: every quest of the guide as one checklist, laid out like
+-- AskAH's shopping list (a table with a header row and one row per quest).
+local QCOLW = { 150, 150, 92 } -- Giver, Where, Status (the quest name takes the rest)
+
+local function QLRow()
+  qlUsed = qlUsed + 1
+  local r = qlPool[qlUsed]
+  if not r then
+    r = CreateFrame("Button", nil, detChild)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
+    r.bar = r:CreateTexture(nil, "BORDER"); r.bar:SetPoint("TOPLEFT"); r.bar:SetPoint("BOTTOMLEFT"); r.bar:SetWidth(3)
+    r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(); r.hl:SetColorTexture(1, 1, 1, 0.05)
+    r.cols = {}
+    local right = -6
+    for i = #QCOLW, 1, -1 do
+      local fs = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+      fs:SetWidth(QCOLW[i] - 6)
+      fs:SetPoint("LEFT", r, "RIGHT", right - QCOLW[i], 0)
+      r.cols[i] = fs
+      right = right - QCOLW[i]
+    end
+    r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
+    r.name:SetPoint("LEFT", 8, 0)
+    r.name:SetPoint("RIGHT", r, "RIGHT", right - 6, 0)
+    r:SetScript("OnClick", function(self, button) if self.onClick then self.onClick(button) end end)
+    r:SetScript("OnEnter", function(self)
+      if not self.tip then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      for i, line in ipairs(self.tip) do
+        if i == 1 then GameTooltip:SetText(line, 1, 0.82, 0) else GameTooltip:AddLine(line, 1, 1, 1, true) end
+      end
+      GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    qlPool[qlUsed] = r
+  end
+  r:Show()
+  return r
+end
+
+-- Every quest of the guide, in route order, once each: walk lines first (their order is
+-- the order you do them), then the step's own quest list.
+function R.QuestList(g)
+  g = g or G
+  local out, seen = {}, {}
+  for pi, p in ipairs(g.phases or {}) do
+    for _, s in ipairs(p.steps) do
+      local function add(id)
+        if id and id > 0 and not seen[id] then
+          seen[id] = true
+          out[#out + 1] = { id = id, step = s, phase = pi }
+        end
+      end
+      for _, w in ipairs(s.walk or {}) do for _, id in ipairs(w[3] or {}) do add(id) end end
+      for _, id in ipairs(s.q or {}) do add(id) end
+    end
+  end
+  return out
+end
+
+local function ShortSpot(n)
+  if not n then return COL.dim .. "-|r", nil end
+  if n[1] > 0 and (n[3] or 0) > 0 then
+    return ("%s %.0f, %.0f"):format(MapName(n[3]), n[4], n[5]), true
+  elseif n[1] > 0 then
+    return COL.dim .. "no map pin (indoors)|r"
+  end
+  return COL.dim .. "from an item|r"
+end
+
+local QSHORT = {
+  done = COL.done .. "Done|r", ready = COL.done .. "Turn in|r", log = COL.log .. "In your log|r",
+  locked = COL.lock .. "Locked|r", open = COL.label .. "Pick up|r",
+}
+
+local function DrawQuestList()
+  for i = 1, detUsed do detPool[i]:Hide() end
+  detUsed = 0
+  for i = 1, qlUsed do qlPool[i]:Hide() end
+  qlUsed = 0
+  local list = R.QuestList()
+  local counts = { done = 0, open = 0, log = 0, ready = 0 }
+  local rows = {}
+  for _, e in ipairs(list) do
+    local key, label, miss = QuestStatus(e.id)
+    e.key, e.label, e.miss = key, label, miss
+    counts[key] = (counts[key] or 0) + 1
+  end
+  local y = 4
+  y = Put(detPool, "det", detChild, DET_W, y, COL.gold .. "Quest list|r", { font = "GameFontNormalLarge", gap = 2 })
+  y = Put(detPool, "det", detChild, DET_W, y,
+    ("%s%d of %d quests done|r   %s%d to pick up now|r   %s%d in your log|r   %s%d ready to turn in|r"):format(
+      COL.done, counts.done, #list, COL.label, counts.open, COL.log, counts.log, COL.done, counts.ready),
+    { font = "GameFontHighlightSmall", gap = 4 })
+  y = Put(detPool, "det", detChild, DET_W, y,
+    COL.dim .. "Every quest this guide uses, in order. Rows tick themselves. Click: pin the giver (or the turn-in once it's in your log). Right-click: open it in Questie. Click a step on the left to go back to the step view.|r",
+    { font = "GameFontHighlightSmall", gap = 8 })
+  local db = DB()
+  local lastPhase
+  local stripe = false
+  for _, e in ipairs(list) do
+    if not (db.hideDone and e.key == "done") then
+      if e.phase ~= lastPhase then
+        lastPhase = e.phase
+        local h = QLRow()
+        h.bg:SetColorTexture(1, 0.82, 0, 0.08); h.bg:Show()
+        h.bar:SetColorTexture(1, 0.82, 0, 1); h.bar:Show()
+        h.name:SetFontObject("GameFontNormal")
+        h.name:SetText(("%d. %s"):format(e.phase, G.phases[e.phase].title))
+        local heads = { "Giver", "Where", "Status" }
+        for i = 1, 3 do h.cols[i]:SetFontObject("GameFontDisableSmall"); h.cols[i]:SetText(heads[i]) end
+        h.onClick, h.tip = nil, nil
+        h:EnableMouse(false)
+        h:ClearAllPoints(); h:SetPoint("TOPLEFT", detChild, "TOPLEFT", 0, -y); h:SetSize(DET_W, 22)
+        y = y + 24
+        stripe = false
+      end
+      local r = QLRow()
+      local id, key = e.id, e.key
+      local name = QName(id, e.step)
+      local qi = QIof(id) or {}
+      local inLog = key == "log" or key == "ready"
+      local who = inLog and qi.enders and qi.enders[1] or Giver(id)
+      local icon = key == "done" and ICON.done or (inLog and ICON.turnin) or (key == "locked" and ICON.locked) or ICON.quest
+      r.name:SetFontObject("GameFontHighlightSmall")
+      r.name:SetText(icon .. " " .. (key == "done" and (COL.dim .. name .. "|r") or (COL.text .. name .. "|r")))
+      for i = 1, 3 do r.cols[i]:SetFontObject("GameFontHighlightSmall") end
+      local whoName = who and who[1] > 0 and who[2] or (who and who[2]) or "?"
+      r.cols[1]:SetText(key == "done" and (COL.dim .. whoName .. "|r") or whoName)
+      local spot, pinnable = ShortSpot(who)
+      r.cols[2]:SetText(key == "done" and (COL.dim .. spot .. "|r") or spot)
+      local st = QSHORT[key] or (key == "level" and (COL.lock .. "Level " .. (qi.req or "?") .. "|r")) or e.label
+      r.cols[3]:SetText(st)
+      r.bg:SetColorTexture(1, 1, 1, 0.035)
+      if stripe then r.bg:Show() else r.bg:Hide() end
+      stripe = not stripe
+      local barc = key == "done" and { 0.37, 0.82, 0.41 } or inLog and { 1, 0.72, 0.3 }
+        or (key == "locked" or key == "level") and { 1, 0.42, 0.42 } or { 0.54, 0.71, 0.97 }
+      r.bar:SetColorTexture(barc[1], barc[2], barc[3], 1); r.bar:Show()
+      local tip = { name, ("Step: %s"):format(e.step.title) }
+      if who then tip[#tip + 1] = (inLog and "Turn in to: " or "Pick up from: ") .. who[2] .. (pinnable and (" (" .. spot .. ")") or "") end
+      if e.miss then tip[#tip + 1] = "First finish: " .. table.concat(e.miss, ", ") end
+      if qi.what and qi.what ~= "" then tip[#tip + 1] = "Do: " .. qi.what end
+      tip[#tip + 1] = "Click: pin " .. (inLog and "the turn-in" or "the giver") .. " on your map.  Right-click: open in Questie."
+      r.tip = tip
+      r.onClick = function(button)
+        if button == "RightButton" then R.OpenInQuestie(id, name)
+        elseif inLog then ns.PointTo(id, "ender")
+        else PinGiver(id) end
+      end
+      r:EnableMouse(true)
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", detChild, "TOPLEFT", 0, -y); r:SetSize(DET_W, 20)
+      y = y + 20
+    end
+  end
+  if #list == 0 then
+    y = Put(detPool, "det", detChild, DET_W, y, COL.dim .. "This guide has no quests.|r", { font = "GameFontHighlightSmall" })
+  end
+  detChild:SetHeight(y + 20)
+end
+
+local titleFS, listBtn
 local function DrawHeader()
   if G.header then
     local lo, hi, v, text, c = G.header()
@@ -904,7 +1082,8 @@ Redraw = function()
   end
   DrawHeader()
   DrawNav(nxt)
-  DrawDetail(nxt)
+  if listMode then DrawQuestList() else DrawDetail(nxt) end
+  if listBtn then listBtn:SetText(listMode and "Step view" or "Quest list") end
 end
 R.Redraw = Redraw
 
@@ -978,7 +1157,7 @@ local function Create()
 
   -- top: XP bar and buttons
   xpBar = CreateFrame("StatusBar", nil, win)
-  xpBar:SetPoint("TOPLEFT", 16, -38); xpBar:SetSize(WIN_W - 300, 18)
+  xpBar:SetPoint("TOPLEFT", 16, -38); xpBar:SetSize(WIN_W - 410, 18)
   xpBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
   xpBar:SetStatusBarColor(0.58, 0.0, 0.55)
   local xbg = xpBar:CreateTexture(nil, "BACKGROUND"); xbg:SetAllPoints(); xbg:SetColorTexture(0, 0, 0, 0.5)
@@ -993,6 +1172,12 @@ local function Create()
   hideBtn:SetPoint("TOPRIGHT", -16, -36)
   local nextB = Button(win, "Go to next step", 140, GoNext)
   nextB:SetPoint("RIGHT", hideBtn, "LEFT", -6, 0)
+  listBtn = Button(win, "Quest list", 100, function()
+    listMode = not listMode
+    if detScroll then detScroll:SetVerticalScroll(0) end
+    Redraw()
+  end)
+  listBtn:SetPoint("RIGHT", nextB, "LEFT", -6, 0)
 
   -- left: phases and steps
   local navBg = win:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -1037,6 +1222,7 @@ function R.Use(key)
   if G == g then return false end
   G = g
   selected, selPhase, selIndex = nil, nil, nil
+  listMode = false
   if titleFS then titleFS:SetText(G.title) end
   if win and win.foot then win.foot:SetText(G.foot or "Steps tick themselves as you play.") end
   return true
@@ -1073,11 +1259,17 @@ function R.PrintNext(key)
 end
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "PLAYER_XP_UPDATE" }) do
+-- Bag and gear changes too: the BiS guide ticks items you own. One redraw per burst.
+for _, e in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "PLAYER_XP_UPDATE",
+                     "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
+local redrawQueued
 ev:SetScript("OnEvent", function()
-  if win and win:IsShown() and C_Timer then C_Timer.After(0.5, Redraw) end
+  if win and win:IsShown() and C_Timer and not redrawQueued then
+    redrawQueued = true
+    C_Timer.After(0.5, function() redrawQueued = false; Redraw() end)
+  end
 end)
 
 
