@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: AskPvP
+## Notes: Honor pace and set plan; battleground guides, capture, flag and win timers. Minimap button for the plan. /pvp
+## Author: Philip Woo
+## Version: 0.6.5
+## SavedVariables: AskPvPDB
+
+Style.lua
+Honor.lua
+Guide.lua
+Timers.lua
+Minimap.lua
