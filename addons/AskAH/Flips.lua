@@ -68,14 +68,37 @@ local function TooltipSell(itemID)
     tipCache[itemID] = 0; return 0
   end
 end
+-- Every vendor price the game has shown is kept in SavedVariables
+-- (AskAHDB.vendorPrices, 0 = vendors pay nothing), so after a /reload or
+-- relog the deals still know Maker's Spark sells for 50s, not the 2g50 in
+-- Blizzard's web data, before the game has loaded the item again.
+local function Saved()
+  if not AskAHDB then return nil end
+  -- an earlier version saved whatever the item lookup said, which could be
+  -- the web data's wrong price: start that list over once
+  if AskAHDB.vendorPricesV ~= 2 then AskAHDB.vendorPrices, AskAHDB.vendorPricesV = {}, 2 end
+  AskAHDB.vendorPrices = AskAHDB.vendorPrices or {}
+  return AskAHDB.vendorPrices
+end
+local function Keep(itemID, price)
+  local s = Saved()
+  if s then s[itemID] = price end
+  return price
+end
+-- cheap: only what's already saved (no tooltip read), for every-item loops
+function F.SavedVendor(itemID)
+  local s = Saved()
+  return s and s[itemID] or nil
+end
 function F.GameVendor(itemID)
   if not itemID then return nil end
   local tip = TooltipSell(itemID)
-  if tip then return tip end
+  if tip then return Keep(itemID, tip) end
   local name, _, _, _, _, _, _, _, _, _, sell = try(RAW_GII, itemID)
-  if name and type(sell) == "number" then return sell end
+  if name and type(sell) == "number" then return Keep(itemID, sell) end
   if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
-  return nil
+  local s = Saved()
+  return s and s[itemID] or nil
 end
 
 local function push(list, e, max)

@@ -788,6 +788,19 @@ local function QuestCard(y, n, id, s)
 end
 
 local qlPool, qlUsed = {}, 0
+local function StepQuestKinds(s)
+  local found, labels = {}, {}
+  local F, quests = ns.F, ns.quests
+  for _, id in ipairs(s.q or {}) do
+    local q = quests and quests[id]
+    local kind = q and F and q[F.KIND]
+    if (not kind or kind == 0) and ns.QuestieKind then kind = ns.QuestieKind(id) end
+    if kind == 1 then found.Elite = true elseif kind == 2 then found.Dungeon = true end
+  end
+  if found.Elite then labels[#labels + 1] = "Elite" end
+  if found.Dungeon then labels[#labels + 1] = "Dungeon" end
+  return table.concat(labels, " / ")
+end
 local function DrawDetail(nxt)
   for i = 1, detUsed do detPool[i]:Hide() end
   detUsed = 0
@@ -805,7 +818,9 @@ local function DrawDetail(nxt)
     { font = "GameFontNormalLarge", gap = 2 })
   local badge = Hex(tc) .. tc[4] .. "|r"
   local n, xp = StepLeft(s)
-  local meta = badge .. (n > 0 and ("   " .. COL.dim .. n .. " quest" .. (n > 1 and "s" or "") .. " left|r") or "")
+  local questKinds = StepQuestKinds(s)
+  local meta = badge .. (questKinds ~= "" and ("   " .. COL.warn .. "[" .. questKinds .. "]|r") or "")
+    .. (n > 0 and ("   " .. COL.dim .. n .. " quest" .. (n > 1 and "s" or "") .. " left|r") or "")
     .. (xp > 0 and ("   " .. COL.xp .. Commas(xp) .. " XP|r") or "") .. (s.gain and ("   " .. COL.head .. s.gain .. "|r") or "")
     .. (s.every and ("   " .. COL.label .. "every game|r") or "") .. (s == nxt and ("   " .. COL.gold .. "<< your next step|r") or "")
   y = Put(detPool, "det", detChild, DET_W, y, meta, { font = "GameFontHighlightSmall", gap = 8 })
@@ -1112,7 +1127,9 @@ local function EnsureRestoreButton()
     AskQuestDB = AskQuestDB or {}
     AskQuestDB.routeMiniPos = { point, x, y }
   end)
-  restoreButton:SetScript("OnClick", function(self)
+  restoreButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  restoreButton:SetScript("OnClick", function(self, which)
+    if which == "RightButton" then R.GuideMenu(self) return end
     self:Hide()
     if win then win:Show() end
   end)
@@ -1157,7 +1174,7 @@ local function Create()
 
   -- top: XP bar and buttons
   xpBar = CreateFrame("StatusBar", nil, win)
-  xpBar:SetPoint("TOPLEFT", 16, -38); xpBar:SetSize(WIN_W - 410, 18)
+  xpBar:SetPoint("TOPLEFT", 16, -38); xpBar:SetSize(WIN_W - 500, 18)
   xpBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
   xpBar:SetStatusBarColor(0.58, 0.0, 0.55)
   local xbg = xpBar:CreateTexture(nil, "BACKGROUND"); xbg:SetAllPoints(); xbg:SetColorTexture(0, 0, 0, 0.5)
@@ -1178,6 +1195,8 @@ local function Create()
     Redraw()
   end)
   listBtn:SetPoint("RIGHT", nextB, "LEFT", -6, 0)
+  local guidesB = Button(win, "Guides", 84, function(self) R.GuideMenu(self) end)
+  guidesB:SetPoint("RIGHT", listBtn, "LEFT", -6, 0)
 
   -- left: phases and steps
   local navBg = win:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -1243,6 +1262,65 @@ function R.Toggle(key)
   end
 end
 
+-- Open a guide (always shows it; Toggle hides it when it's already open).
+function R.Open(key)
+  local switched = R.Use(key)
+  if not win then Create() win:Show() Redraw() GoNext() return end
+  if restoreButton then restoreButton:Hide() end
+  win:Show()
+  if switched then Redraw(); GoNext() end
+end
+
+-- Guides menu: every registered guide as a button, so none needs a slash command.
+-- Opened from the Guides button in this window, the AskQuest window, right-click
+-- on the minimized "Guide" button and Ctrl-click on the minimap button.
+R.ORDER = { "road", "hyjal", "horn", "av", "bis" }
+local guideMenu
+function R.GuideMenu(anchor)
+  if guideMenu and guideMenu:IsShown() and guideMenu.anchor == anchor then guideMenu:Hide() return end
+  if not guideMenu then
+    guideMenu = CreateFrame("Frame", "AskQuestGuideMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    guideMenu:SetFrameStrata("FULLSCREEN_DIALOG")
+    guideMenu:SetClampedToScreen(true)
+    guideMenu:EnableMouse(true)
+    if guideMenu.SetBackdrop then
+      guideMenu:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+      guideMenu:SetBackdropColor(0, 0, 0, 0.92)
+    else
+      local bg = guideMenu:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.9)
+    end
+    local head = guideMenu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    head:SetPoint("TOPLEFT", 12, -10); head:SetText("AskQuest guides")
+    guideMenu.buttons = {}
+    tinsert(UISpecialFrames, "AskQuestGuideMenu")
+  end
+  local keys, seen = {}, {}
+  for _, k in ipairs(R.ORDER) do if R.GUIDES[k] then keys[#keys + 1] = k; seen[k] = true end end
+  local extra = {}
+  for k in pairs(R.GUIDES) do if not seen[k] then extra[#extra + 1] = k end end
+  table.sort(extra)
+  for _, k in ipairs(extra) do keys[#keys + 1] = k end
+  for i, k in ipairs(keys) do
+    local b = guideMenu.buttons[i]
+    if not b then
+      b = CreateFrame("Button", nil, guideMenu, "UIPanelButtonTemplate")
+      b:SetSize(300, 22); b:SetPoint("TOPLEFT", 10, -30 - (i - 1) * 25)
+      guideMenu.buttons[i] = b
+    end
+    b:SetText(R.GUIDES[k].title or k)
+    b:SetScript("OnClick", function() guideMenu:Hide(); R.Open(k) end)
+    b:Show()
+  end
+  for i = #keys + 1, #guideMenu.buttons do guideMenu.buttons[i]:Hide() end
+  guideMenu:SetSize(320, 40 + #keys * 25)
+  guideMenu:ClearAllPoints()
+  if anchor then guideMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2) else guideMenu:SetPoint("CENTER") end
+  guideMenu.anchor = anchor
+  guideMenu:Show()
+end
+ns.GuideMenu = R.GuideMenu
+
 function R.PrintNext(key)
   if key then R.Use(key) end
   local s, p, pi, si = R.NextStep()
@@ -1264,11 +1342,36 @@ for _, e in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAY
                      "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
-local redrawQueued
-ev:SetScript("OnEvent", function()
-  if win and win:IsShown() and C_Timer and not redrawQueued then
+-- Dec 14: a full redraw rebuilds every step and quest row, and in AV XP and loot
+-- events fire every few seconds, so an open guide stalled frames mid-fight.
+-- XP now only refreshes the header bar; a full redraw waits until you leave
+-- combat, and runs at most once every 2 seconds.
+pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
+local redrawQueued, redrawAfterCombat, headerQueued
+local function InFight() return (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")) end
+ev:SetScript("OnEvent", function(_, event)
+  if not (win and win:IsShown() and C_Timer) then redrawAfterCombat = false return end
+  if event == "PLAYER_XP_UPDATE" then
+    if not headerQueued then
+      headerQueued = true
+      C_Timer.After(2, function() headerQueued = false; if win and win:IsShown() then pcall(DrawHeader) end end)
+    end
+    return
+  end
+  if event == "PLAYER_REGEN_ENABLED" then
+    if not redrawAfterCombat then return end
+    redrawAfterCombat = false
+  elseif InFight() then
+    redrawAfterCombat = true
+    return
+  end
+  if not redrawQueued then
     redrawQueued = true
-    C_Timer.After(0.5, function() redrawQueued = false; Redraw() end)
+    C_Timer.After(2, function()
+      redrawQueued = false
+      if InFight() then redrawAfterCombat = true return end
+      Redraw()
+    end)
   end
 end)
 

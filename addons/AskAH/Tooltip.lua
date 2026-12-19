@@ -60,9 +60,15 @@ local W = {
            EXP = 1.0, SPI = 0.03, DPS = 3.78, PDPS = 3.2, THREAT = 2.5, HASTE = 0.4 },
   -- 58+ (dungeons, then raids), from wowforeverbislist EP. Defense and Expertise
   -- drop off once you reach their caps (see Weights below).
-  PROT60 = { STA = 1.0, DEFENSE = 15, HIT = 0.35, EXP = 2.04, ARMOR = 0.03, STR = 0.54,
-             BLOCKVALUE = 0.66, AGI = 0.57, DODGE = 0.25, PARRY = 0.2, BLOCK = 0.2, AP = 0.27,
-             CRIT = 0.37, SPI = 0.02, DPS = 3.0, PDPS = 2.55, THREAT = 4.0, HASTE = 0.38 },
+  -- Dec 16 2026: replaced with WoWSims Forever Prot EP (Pre-BiS Balanced,
+  -- 15000 iterations, 0.6 x threat + 1.15 x survival (TMI), Stamina = 1). The sim
+  -- already has the Dec 1 health/damage changes, so Weights doesn't scale these.
+  -- Kept from the old list: Defense 15 below 440 (the sim gear is past it; past
+  -- it the sim says 0.36, close to the old 0.38) and Hit 0.35 (the sim gear is
+  -- hit-capped, so it can't say what hit is worth below the cap).
+  PROT60 = { STA = 1.0, DEFENSE = 15, HIT = 0.35, EXP = 1.76, ARMOR = 0.059, STR = 0.54,
+             BLOCKVALUE = 0.65, AGI = 0.49, DODGE = 0.12, PARRY = 0.13, BLOCK = 0.08, AP = 0.23,
+             CRIT = 0.37, SPI = 0.02, DPS = 1.21, PDPS = 1.0, THREAT = 4.0, HASTE = 0.24, ARPEN = 0.092 },
   -- Arms, Strength = 1 (WoW Forever guides, Dec 2026: Icy Veins Forever Arms
   -- leveling ranks weapon damage > Hit/Expertise > Agility/Crit > Str/AP;
   -- Warcraft Tavern: weapon damage first, slow heavy two-handers; Str = 2 AP).
@@ -82,7 +88,7 @@ local W = {
   -- a bit more for harder-hitting world mobs: 0.3; Weights sets it).
   ARMS = { STR = 1.0, AP = 0.45, AGI = 0.83, CRIT = 1.07, HIT = 2.09, EXP = 1.5, HASTE = 0.6,
            STA = 0.3, ARMOR = 0.01, SPI = 0.05, DODGE = 0.03, PARRY = 0.03, RES = 0.01,
-           DPS = 6.4, PDPS = 4.0, WDPS = 5.0 },
+           DPS = 7.0, PDPS = 4.0, WDPS = 5.0 },  -- DPS 6.4 -> 7.0: Dec 15 2026 hotfix, Mortal Strike 150% weapon damage (was 100%) (Blizzard hotfix post 24315281)
   FURY = { STR = 1.0, AGI = 0.8, STA = 0.3, AP = 0.5, CRIT = 1.0, HIT = 1.2, ARMOR = 0.01,
            SPI = 0.1, DPS = 7.0 },
   -- Dual-wield Fury PvP gear profile for the ladder's most common 17/34/0
@@ -118,11 +124,33 @@ local wcache, wkey = {}, {} -- per spec (dual spec scores both)
 local function Weights(spec)
   local base = W[spec]
   local level = UnitLevel("player") or 1
+  -- WoWSims Forever weights (SimScore.lua) for Arms and Fury from level 50:
+  -- the sim runs are level 60, so below 50 the older leveling weights fit better.
+  local SS = ns.SimScore
+  if SS and (spec == "ARMS" or spec == "FURY" or spec == "FURY_PVP") and level >= 50
+     and not (AskAHDB and AskAHDB.simWeights == false) then
+    local mode = SS.Mode()
+    local hp = UnitHealthMax and UnitHealthMax("player") or 0
+    local _, armor = UnitArmor and UnitArmor("player")
+    local hit = SS.HitPct()
+    if issecretvalue and (issecretvalue(hp) or issecretvalue(armor) or issecretvalue(hit)) then
+      if wcache[spec] then return wcache[spec] end
+    else
+      local key = table.concat({ "sim", spec, mode, level, hp, armor or 0, hit and math.floor(hit * 10 + 0.5) or "-", SS.GearKey() or "-" }, ":")
+      if wkey[spec] == key then return wcache[spec] end
+      local sw = SS.Weights(spec, mode)
+      if sw then
+        wcache[spec], wkey[spec] = sw, key
+        return sw
+      end
+    end
+  end
   if spec == "PROT" and level >= 58 then base = W.PROT60 end
   if spec ~= "PROT" and spec ~= "ARMS" then return base end
   local hp = UnitHealthMax and UnitHealthMax("player") or 0
   local _, armor = UnitArmor and UnitArmor("player")
-  local db, dm = UnitDefense and UnitDefense("player")
+  local defenseFn = UnitDefenseSkill or UnitDefense
+  local db, dm = defenseFn and defenseFn("player")
   -- Stats can be "secret" (unreadable) while you or your group are in an
   -- encounter: reuse the last weights instead of doing math on them.
   if issecretvalue and (issecretvalue(hp) or issecretvalue(armor) or issecretvalue(db) or issecretvalue(dm)) then
@@ -140,7 +168,7 @@ local function Weights(spec)
   --     avoidance x0.83 (it scales with your bigger health pool, 1.25x).
   --   Nov 4 2026: Defensive Stance threat +80% (was 30%), Defiance up to +20%:
   --     holding aggro is easier, another reason threat stats count a bit less.
-  if spec == "PROT" then
+  if spec == "PROT" and level < 58 then
     for _, k in ipairs({ "STR", "AP", "HIT", "CRIT", "EXP", "DPS", "PDPS", "WDPS", "THREAT", "HASTE" }) do
       if w[k] then w[k] = w[k] * 0.75 end
     end
@@ -171,7 +199,7 @@ local function Weights(spec)
   end
   if spec == "PROT" and level >= 58 and db then
     local def = db + (dm or 0)
-    if def >= 440 then w.DEFENSE = 0.46 * 0.83 end
+    if def >= 440 then w.DEFENSE = 0.36 end -- WoWSims Forever EP past the cap
     local exp = GetExpertise and GetExpertise()
     if exp and exp >= 6.5 then w.EXP = 0 end
   end
@@ -308,7 +336,13 @@ local function GetStats(link)
   local copy = {}
   for k, v in pairs(s) do copy[k] = v end
   if ns.Effects then ns.Effects.Normalize(copy, link) end
-  if ns.Effects and link then ns.Effects.Add(copy, link, (copy.DPS or 0) > 0) end
+  if ns.Effects and link then
+    -- procs count instant attacks for the spec being scored (Effects.lua)
+    local okS, spec = pcall(T.Spec)
+    ns.Effects.scoringSpec = okS and spec or nil
+    pcall(ns.Effects.Add, copy, link, (copy.DPS or 0) > 0)
+    ns.Effects.scoringSpec = nil
+  end
   return copy
 end
 
@@ -327,7 +361,15 @@ local function Score(stats, slot, spec, equipLoc)
     elseif k == "MIT" then weight = w.MIT or (w.DODGE or 0.3) * 12
     elseif k == "THREAT" then weight = w.THREAT or 0
     elseif k == "RES" then weight = w.RES or 0.03 end
-    if k == "DPS" and spec == "ARMS" and stats.SPEED and slot ~= 18 then
+    local si = ns.SimScore and ns.SimScore.info[w]
+    if k == "DPS" and si and si.P.speed and spec == "ARMS" and stats.SPEED and slot ~= 18 then
+      -- the sim's weapon DPS weight is for its own weapon speed: slower weapons
+      -- add more to Mortal Strike / Slam / Overpower per hit
+      local function f(sp) return 0.6 + 0.4 * sp / 3.3 end
+      weight = weight * f(stats.SPEED) / f(si.P.speed)
+    elseif k == "DPS" and si then
+      -- no speed factor: the sim's weight already fits this spec
+    elseif k == "DPS" and spec == "ARMS" and stats.SPEED and slot ~= 18 then
       -- Arms: abilities add weapon damage per hit, so slow weapons do more
       -- (Icy Veins / Warcraft Tavern: pick slow two-handers)
       weight = weight * (0.6 + 0.4 * stats.SPEED / 3.3)
@@ -336,7 +378,7 @@ local function Score(stats, slot, spec, equipLoc)
       if slot == 18 then
         weight = w.RDPS or 0.5          -- ranged: you mostly just pull with it
       elseif slot == 17 then
-        weight = (spec == "FURY" or spec == "FURY_PVP" or spec == "ROGUE") and (w.DPS * 0.5) or 0
+        weight = w.OHDPS or ((spec == "FURY" or spec == "FURY_PVP" or spec == "ROGUE") and (w.DPS * 0.5) or 0)
       end
     end
     sum = sum + weight * v
@@ -432,12 +474,64 @@ local PAIR_NAMES = { [11] = "ring 1", [12] = "ring 2", [13] = "trinket 1", [14] 
 local function ItemName(link)
   return (link and try(GII, link)) or (link and link:match("%[(.-)%]")) or "?"
 end
+-- PvP trinkets (Insignia / Medallion of the Alliance or Horde): their Use
+-- breaks stuns, fears and roots. In PvP one trinket slot is always theirs, so
+-- stat trinkets are compared only with your other trinket (Dec 18 2026).
+local function IsPvPTrinket(link)
+  if not link then return false end
+  local n = ItemName(link) or ""
+  if n:find("Insignia of the Alliance") or n:find("Insignia of the Horde")
+     or n:find("Medallion of the Alliance") or n:find("Medallion of the Horde") then return true end
+  local E = ns.Effects
+  local ok, lines = pcall(function() return E and E.Lines and E.Lines(link) end)
+  for _, l in ipairs((ok and lines) or {}) do
+    l = tostring(l):lower()
+    if l:find("use:") and (l:find("loss of control") or l:find("movement impairing")) then return true end
+  end
+  return false
+end
+T.IsPvPTrinket = IsPvPTrinket
+local function IsPvPMode(spec)
+  if spec == "FURY_PVP" then return true end
+  local SS = ns.SimScore
+  local ok, m = pcall(function() return SS and SS.Mode() end)
+  return ok and m == "pvp"
+end
+
 local function PairAdvice(link, equipLoc, slots, spec, newStats)
   local specName = SPEC_NAMES[spec] or spec
   local kind = equipLoc == "INVTYPE_TRINKET" and "trinket" or "ring"
   for _, s in ipairs(slots) do
     if not Worn(s) then
+      if kind == "trinket" and IsPvPMode(spec) and not IsPvPTrinket(link) then
+        local other = (s == slots[1]) and slots[2] or slots[1]
+        if not IsPvPTrinket(Worn(other)) then
+          return { GREEN .. ("Upgrade: your %s slot is empty. Wear it!|r"):format(PAIR_NAMES[s]),
+            "   " .. YELLOW .. "For PvP, keep one slot for your Insignia of the Alliance (breaks stuns and fears).|r" }, true, 100
+        end
+      end
       return { GREEN .. ("Upgrade: your %s slot is empty. Wear it!|r"):format(PAIR_NAMES[s]) }, true, 100
+    end
+  end
+  local keepNote, pveNote
+  if kind == "trinket" then
+    local keep
+    for _, s in ipairs(slots) do if IsPvPTrinket(Worn(s)) then keep = s end end
+    local newPvP = IsPvPTrinket(link)
+    if IsPvPMode(spec) then
+      if newPvP and not keep then
+        local a, b = EquippedScore(slots[1], spec), EquippedScore(slots[2], spec)
+        local weak = (a <= b) and slots[1] or slots[2]
+        return { GREEN .. ("Must-have for %s PvP: it breaks stuns, fears and roots. Replace %s with it.|r"):format(specName, ItemName(Worn(weak))) }, true, 100
+      elseif newPvP and keep then
+        slots = { keep } -- a better (or worse) Insignia: compare with the one you wear
+      elseif keep then
+        local other = (keep == slots[1]) and slots[2] or slots[1]
+        keepNote = GREY .. ("   Keeps your %s (PvP trinket); compared with %s only.|r"):format(ItemName(Worn(keep)), ItemName(Worn(other)))
+        slots = { other }
+      end
+    elseif keep and not newPvP then
+      pveNote = keep
     end
   end
   local newScore = ItemScore(newStats, link, slots[1], spec, equipLoc)
@@ -449,15 +543,22 @@ local function PairAdvice(link, equipLoc, slots, spec, newStats)
                pct = (newScore + setGain - sc) / math.max(sc, 1) * 100 }
   end
   -- Replace the weaker of the two.
-  local weak, strong = cmp[1], cmp[2]
-  if cmp[2].score < cmp[1].score then weak, strong = cmp[2], cmp[1] end
+  local weak, strong = cmp[1], cmp[2] or cmp[1]
+  if cmp[2] and cmp[2].score < cmp[1].score then weak, strong = cmp[2], cmp[1] end
   local lines = {}
   if weak.diff > 0.5 and weak.pct >= 3 then
     lines[1] = GREEN .. ("Upgrade for %s: replace %s (+%d%%).|r"):format(specName, weak.name, weak.pct + 0.5)
   elseif weak.diff < -0.5 and weak.pct <= -3 then
-    lines[1] = RED .. ("Worse than both of your %ss for %s.|r"):format(kind, specName)
+    lines[1] = RED .. (cmp[2] and ("Worse than both of your %ss for %s.|r"):format(kind, specName)
+      or ("Worse than your %s for %s.|r"):format(weak.name, specName))
   else
-    lines[1] = YELLOW .. ("About the same as your weaker %s (%s).|r"):format(kind, weak.name)
+    lines[1] = YELLOW .. (cmp[2] and ("About the same as your weaker %s (%s).|r"):format(kind, weak.name)
+      or ("About the same as your %s.|r"):format(weak.name))
+  end
+  if keepNote then lines[#lines + 1] = keepNote end
+  if pveNote and weak.slot == pveNote and weak.diff > 0.5 then
+    local other = (pveNote == 13) and 14 or 13
+    lines[#lines + 1] = "   " .. YELLOW .. ("In PvP keep your %s (breaks stuns and fears) and replace %s instead.|r"):format(weak.name, ItemName(Worn(other)))
   end
   for _, c in ipairs({ cmp[1], cmp[2] }) do
     local col = c.diff > 0.5 and GREEN or (c.diff < -0.5 and RED or YELLOW)
@@ -524,6 +625,70 @@ local function BiSAnnotation(itemID, spec, scoreUpgrade)
   elseif scoreUpgrade then
     return { BLUE .. ("Score-based upgrade for %s; it is not in the sourced target list."):format(specName) .. "|r" }
   end
+end
+
+-- Sim-based extras (SimScore.lua): weapon skill right now, and the verdict in
+-- the other gear mode (PvP / PvE). Only for specs scored with sim weights.
+local SimLinesBusy
+function T.SimLines(link, slot, spec, newScore, oldScore, equipLoc)
+  local SS = ns.SimScore
+  if not SS or SimLinesBusy or PAWN then return nil end
+  local w = Weights(spec)
+  local si = SS.info[w]
+  if not si then return nil end
+  local out = {}
+  local function pc(a, b) return (a - b) / math.max(b, 1) * 100 end
+  local function r(x) return math.floor(x + (x >= 0 and 0.5 or -0.5)) end
+  -- weapon skill: a weapon type you haven't trained misses, glances and gets
+  -- dodged much more (the sim's DPS at that skill)
+  if (slot == 16 or slot == 17) and link then
+    local share = (slot == 17) and 0.35 or 1 -- off-hand swings are about a third of a Fury's damage (approx)
+    local nName, nRank, cap, nDef = SS.WeaponSkill(link)
+    local oLink = Worn(slot)
+    local oName, oRank, _, oDef = SS.WeaponSkill(oLink)
+    local nLoss, nFrac = SS.SkillLoss(si.P, nDef)
+    local oLoss, oFrac = SS.SkillLoss(si.P, oDef)
+    nLoss, oLoss = (nLoss or 0) * share, (oLoss or 0) * share
+    if nLoss > 0.5 or oLoss > 0.5 then
+      -- vs the damage you do now: the skill gap hits every swing, not just this item
+      local total = si.P.dps / si.P.perStr * (PAWN and PAWN.ratio or 1)
+      local nowPct = ((newScore - nLoss) - (oldScore - oLoss)) / math.max(total - oLoss, 1) * 100
+      local col = nowPct >= 1 and GREEN or (nowPct <= -1 and RED or YELLOW)
+      out[#out + 1] = "   " .. col .. ("Right now, with your weapon skills: %+d%% total damage|r"):format(r(nowPct))
+      if nDef and nDef > 0 then
+        out[#out + 1] = "   " .. YELLOW .. ("%s skill %d/%d: about %d%% less damage until you train it.|r"):format(nName, nRank, cap, r((nFrac or 0) * share * 100))
+      end
+      if oDef and oDef > 0 and oLink then
+        out[#out + 1] = "   " .. YELLOW .. ("Your %s (%s %d/%d) costs you about %d%% damage until trained.|r"):format(ItemName(oLink), oName, oRank, cap, r((oFrac or 0) * share * 100))
+      end
+    end
+  end
+  -- the other mode
+  local other = si.mode == "pvp" and "pve" or "pvp"
+  if spec ~= "FURY_PVP" then
+    SimLinesBusy = true
+    local saved = AskAHDB.gearMode
+    AskAHDB.gearMode = other
+    wkey[spec] = nil
+    local ok, ns2, os2 = pcall(function()
+      local st = GetStats(link)
+      local n = ItemScore(st, link, slot, spec, equipLoc) + (SetGain(link, Worn(slot), slot, spec, equipLoc) or 0)
+      local o = EquippedScore(slot, spec)
+      if equipLoc == "INVTYPE_2HWEAPON" then o = o + EquippedScore(17, spec) end
+      return n, o
+    end)
+    AskAHDB.gearMode = saved
+    wkey[spec] = nil
+    SimLinesBusy = false
+    if ok and ns2 and Worn(slot) then
+      out[#out + 1] = DETAIL .. GREY .. ("   %s: %+d%%|r"):format(other == "pvp" and "In PvP" or "In PvE raids", r(pc(ns2, os2)))
+    end
+  end
+  local hitw = w.HIT and ("; 1 hit rating = %.2f Str at your hit"):format(w.HIT) or ""
+  if si.P.tierKey then hitw = hitw .. ("; gear level %d (sim tiers %d-%d)"):format(si.P.tierKey, si.P.tierA, si.P.tierB) end
+  out[#out + 1] = DETAIL .. GREY .. ("   Weights: WoWSims Forever, %s %s%s. Change with /askah mode pvp, pve or auto.|r"):format(
+    SPEC_NAMES[spec] or spec, si.mode == "pvp" and "PvP" or "PvE", hitw)
+  return out
 end
 
 GearAdviceCore = function(link, equipLoc, newStats)
@@ -619,6 +784,8 @@ GearAdviceCore = function(link, equipLoc, newStats)
       lines[#lines + 1] = "   " .. YELLOW .. KIND[sid] .. ": you can wear plate (more armor, plate set bonuses).|r"
     end
   end
+  local okX, extra = pcall(T.SimLines, link, slot, spec, newScore, oldScore, equipLoc)
+  if okX and extra then for _, l in ipairs(extra) do lines[#lines + 1] = l end end
   return lines, not setupNote and pct >= 3 and newScore > oldScore + 0.5, pct
 end
 

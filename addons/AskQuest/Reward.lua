@@ -76,7 +76,7 @@ local W = {
   -- a bit more for harder-hitting world mobs: 0.3; Weights sets it).
   ARMS = { STR = 1.0, AP = 0.45, AGI = 0.83, CRIT = 1.07, HIT = 2.09, EXP = 1.5, HASTE = 0.6,
            STA = 0.3, ARMOR = 0.01, SPI = 0.05, DODGE = 0.03, PARRY = 0.03, RES = 0.01,
-           DPS = 6.4, PDPS = 4.0, WDPS = 5.0 },
+           DPS = 7.0, PDPS = 4.0, WDPS = 5.0 },  -- DPS 6.4 -> 7.0: Dec 15 2026 hotfix, Mortal Strike 150% weapon damage (was 100%) (Blizzard hotfix post 24315281)
   FURY = { STR = 1.0, AGI = 0.8, STA = 0.3, AP = 0.5, CRIT = 1.0, HIT = 1.2, ARMOR = 0.01, SPI = 0.1, DPS = 7.0 },
   ROGUE = { AGI = 1.0, STR = 0.5, STA = 0.3, AP = 0.5, CRIT = 1.0, HIT = 1.2, ARMOR = 0.01, DPS = 7.0 },
   HUNTER = { AGI = 1.0, INT = 0.3, STA = 0.3, AP = 0.4, RAP = 0.4, CRIT = 1.0, HIT = 1.2, ARMOR = 0.01, DPS = 1.0, RDPS = 7.0 },

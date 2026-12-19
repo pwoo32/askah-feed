@@ -23,7 +23,11 @@ local E = {}
 ns.Effects = E
 
 local HITS_TAKEN_PM = 24      -- melee hits you take per minute while tanking
-local INSTANTS_PM = 8         -- Revenge, Sunder, Shield Slam, Thunder Clap... per minute
+-- Instant attacks per minute (procs roll on them too), by the spec being scored:
+-- Prot: Revenge, Sunder, Shield Slam, Thunder Clap (8). Arms: Mortal Strike,
+-- Slam, Overpower, Execute, Sweeping Strikes hits (20). Fury: Bloodthirst,
+-- Whirlwind, Execute, Hamstring (18). Rough counts, not sims (Dec 16 2026).
+local INSTANTS = { PROT = 8, ARMS = 20, FURY = 18, FURY_PVP = 18 }
 local USE_FACTOR = 0.8
 local PCT_TO_RATING = { HIT = 10, CRIT = 14, DODGE = 12, PARRY = 15, BLOCK = 5 } -- Forever item ratings per 1%
 
@@ -31,6 +35,24 @@ local function try(f, ...)
   if type(f) ~= "function" then return nil end
   local ok, a, b, c, d, e, f2, g, h, i, j, k, l, m, n = pcall(f, ...)
   if ok then return a, b, c, d, e, f2, g, h, i, j, k, l, m, n end
+end
+
+-- The spec being scored: E.scoringSpec while a tooltip scores your other
+-- spec, else your active talents; if talents can't be read, a two-hander
+-- with an empty off-hand counts as Arms, anything else as Prot.
+local function InstantsPM()
+  local spec = E.scoringSpec
+  if not spec and E.ActiveSpec then
+    local ok, s = pcall(E.ActiveSpec)
+    if ok then spec = s end
+  end
+  if spec and INSTANTS[spec] then return INSTANTS[spec] end
+  if GetInventoryItemLink and not GetInventoryItemLink("player", 17) then
+    local link = GetInventoryItemLink("player", 16)
+    local loc = link and GetItemInfoInstant and select(4, try(GetItemInfoInstant, link))
+    if loc == "INVTYPE_2HWEAPON" then return INSTANTS.ARMS end
+  end
+  return INSTANTS.PROT
 end
 
 -------------------------------------------------------------------------------
@@ -259,8 +281,8 @@ function E.AddText(s, text, ctx, kind)
     uptime = math.min(1, (dur or 0) / cd) * USE_FACTOR
   elseif kind == "proc" or pct or struck then
     if struck then perMin = (pct and pct / 100 or 1) * HITS_TAKEN_PM
-    elseif pct then perMin = pct / 100 * (60 / ctx.wspeed + INSTANTS_PM)
-    else perMin = (ctx.wspeed / 60) * (60 / ctx.wspeed + INSTANTS_PM) end -- 1 PPM, rolls on instants too
+    elseif pct then perMin = pct / 100 * (60 / ctx.wspeed + InstantsPM())
+    else perMin = (ctx.wspeed / 60) * (60 / ctx.wspeed + InstantsPM()) end -- 1 PPM, rolls on instants too
     uptime = dur and math.min(1, perMin * dur / 60) or 0
   else
     perMin, uptime = 0, 1 -- always on (Equip: +X ...)
@@ -268,6 +290,23 @@ function E.AddText(s, text, ctx, kind)
   Apply(s, inst, buff, uptime, perMin, ctx, kind == "equip" and not (pct or struck))
   return true
 end
+
+-- Stable signature for deduplicating tooltip effects against Blizzard's
+-- fallback descriptions. This lets us fill missing lines without counting an
+-- Equip/Use/proc twice when both sources describe the same effect.
+local function EffectSignature(text, ctx)
+  local parsed = {}
+  if not E.AddText(parsed, text, ctx) then return nil end
+  local parts = {}
+  for key, value in pairs(parsed) do
+    if type(value) == "number" and value ~= 0 then
+      parts[#parts + 1] = key .. "=" .. ("%.4f"):format(value)
+    end
+  end
+  table.sort(parts)
+  return #parts > 0 and table.concat(parts, ";") or nil
+end
+
 
 -- Your weapon context: main-hand DPS and speed (for haste / extra attack / PPM).
 local function MainHand()
@@ -387,20 +426,22 @@ function E.Add(s, link, isWeapon)
   if isWeapon then s.SPEED = wspeed end
   local used = {}
   if isWeapon and (wmDone or E.Weaponmaster(s, link, ctx)) then used[#used + 1] = "Weaponmaster (your talent)" end
-  -- Blizzard's static item response includes spell descriptions, even when the
-  -- client has never loaded the item. Use these only when the tooltip has no
-  -- effect line, so loaded item tooltips remain the single source and don't
-  -- double-count their proc/use effects.
-  local hasTooltipEffect = false
+  -- Merge effects per parsed stat signature. A tooltip may expose one effect
+  -- while omitting another; use Blizzard's item response to fill those gaps.
+  local tooltipEffects = {}
   for _, l in ipairs(lines) do
     local low = Clean(l):lower()
     if low:find("^chance on hit:") or low:find("^use:") or low:find("^equip:") then
-      hasTooltipEffect = true; break
+      local sig = EffectSignature(l, ctx)
+      if sig then tooltipEffects[sig] = true end
     end
   end
-  if not hasTooltipEffect and g and g.effects then
+  if g and g.effects then
     for _, text in ipairs(g.effects) do
-      if E.AddText(s, text, ctx) then used[#used + 1] = text end
+      local sig = EffectSignature(text, ctx)
+      if not sig or not tooltipEffects[sig] then
+        if E.AddText(s, text, ctx) then used[#used + 1] = text end
+      end
     end
   end
   local ench = {}
@@ -438,6 +479,11 @@ function E.Add(s, link, isWeapon)
     if k ~= "DPS" and v > (s[k] or 0) then s[k] = v end
   end
   for k, v in pairs(enchStats) do s[k] = (s[k] or 0) + v end
+  -- Forever's Valor gloves have a server-side +4 Defense effect.
+  if itemID == 16737 and not s.DEFENSE then
+    s.DEFENSE = 4
+    used[#used + 1] = "Forever Equip: Increased Defense +4"
+  end
   return used
 end
 
@@ -704,7 +750,14 @@ local TREE_NAMES = { arms = "ARMS", fury = "FURY", protection = "PROT" }
 function E.NumGroups()
   local n = (GetNumTalentGroups and try(GetNumTalentGroups))
     or (C_SpecializationInfo and C_SpecializationInfo.GetNumSpecGroups and try(C_SpecializationInfo.GetNumSpecGroups))
-  return tonumber(n) or 1
+  n = tonumber(n)
+  if n then return n end
+  local S = C_SpecializationInfo
+  if S and type(S.GetCombatConfigIDForSpecGroup) == "function" then
+    local ok, id = pcall(S.GetCombatConfigIDForSpecGroup, 2)
+    if ok and type(id) == "number" and id > 0 then return 2 end
+  end
+  return 1
 end
 function E.ActiveGroup()
   local g = (GetActiveTalentGroup and try(GetActiveTalentGroup))
@@ -721,9 +774,50 @@ local function TabSpec(class, tab)
   return TREE[class] and TREE[class][tab]
 end
 
--- The tree with the most points in talent group g, and its points.
+local function TraitGroupSpec(g)
+  local S, T = C_SpecializationInfo, C_Traits
+  if not (S and type(S.GetCombatConfigIDForSpecGroup) == "function" and T
+      and type(T.GetConfigInfo) == "function" and type(T.GetTreeNodes) == "function"
+      and type(T.GetNodeInfo) == "function" and type(T.GetGroupDisplayInfoByTreeID) == "function") then return nil, 0 end
+  local ok, configID = pcall(S.GetCombatConfigIDForSpecGroup, g)
+  if not ok or type(configID) ~= "number" or configID <= 0 then return nil, 0 end
+  local okConfig, config = pcall(T.GetConfigInfo, configID)
+  if not okConfig or type(config) ~= "table" or type(config.treeIDs) ~= "table" then return nil, 0 end
+  local _, class = UnitClass("player")
+  local totals, names = {}, {}
+  for _, treeID in ipairs(config.treeIDs) do
+    local okDisplay, displays = pcall(T.GetGroupDisplayInfoByTreeID, treeID)
+    if okDisplay and type(displays) == "table" then
+      for _, d in ipairs(displays) do
+        if type(d) == "table" and type(d.groupID) == "number" then
+          local name = type(d.displayName) == "string" and TREE_NAMES[d.displayName:lower()]
+          if not name and TREE[class] then name = TREE[class][(tonumber(d.orderIndex) or 0) + 1] end
+          names[d.groupID], totals[d.groupID] = name, totals[d.groupID] or 0
+        end
+      end
+    end
+    local okNodes, nodeIDs = pcall(T.GetTreeNodes, treeID)
+    if okNodes and type(nodeIDs) == "table" then
+      for _, nodeID in ipairs(nodeIDs) do
+        local okNode, info = pcall(T.GetNodeInfo, configID, nodeID)
+        if okNode and type(info) == "table" and type(info.groupIDs) == "table" then
+          local rank = info.ranksPurchased
+          if type(rank) ~= "number" or rank <= 0 then rank = info.activeRank or 0 end
+          if type(rank) == "number" and (not issecretvalue or not issecretvalue(rank)) then
+            for _, groupID in ipairs(info.groupIDs) do if totals[groupID] ~= nil then totals[groupID] = totals[groupID] + rank end end
+          end
+        end
+      end
+    end
+  end
+  local best, bestPts = nil, 0
+  for groupID, pts in pairs(totals) do if pts > bestPts then best, bestPts = names[groupID], pts end end
+  return best, bestPts
+end
+
+-- Forever exposes talent groups through C_Traits; older clients use legacy globals.
 function E.GroupSpec(g)
-  if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then return nil, 0 end
+  if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then return TraitGroupSpec(g) end
   local _, class = UnitClass("player")
   local best, bestPts = nil, 0
   for tab = 1, (tonumber(try(GetNumTalentTabs)) or 0) do
@@ -734,6 +828,23 @@ function E.GroupSpec(g)
     if pts > bestPts then best, bestPts = TabSpec(class, tab), pts end
   end
   return best, bestPts
+end
+
+function E.GroupPoints(g)
+  if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then
+    local spec, pts = TraitGroupSpec(g)
+    return spec and (spec .. " " .. pts) or nil
+  end
+  local _, class = UnitClass("player")
+  local parts = {}
+  for tab = 1, (tonumber(try(GetNumTalentTabs)) or 0) do
+    local pts = 0
+    for i = 1, (tonumber(try(GetNumTalents, tab, false, false)) or 0) do
+      pts = pts + (tonumber((select(5, try(GetTalentInfo, tab, i, false, false, g)))) or 0)
+    end
+    parts[#parts + 1] = tostring(TabSpec(class, tab) or tab) .. " " .. pts
+  end
+  return table.concat(parts, " / ")
 end
 
 -- Your active spec from your talents (5+ points), or nil.
@@ -750,12 +861,19 @@ function E.OffSpec(main, known)
   local db = DB()
   local forced = db and db.offspec
   if forced == "off" then return nil end
-  if forced and forced ~= "auto" and (not known or known[forced]) then return forced end
+  -- A saved manual choice can outlive a talent change (for example, a former
+  -- Fury selection after the second group was changed to Arms). Read the
+  -- actual inactive talent group first; only use the manual preference when
+  -- the client cannot identify that group.
   if E.NumGroups() >= 2 then
     local g = (E.ActiveGroup() == 1) and 2 or 1
     local spec, pts = E.GroupSpec(g)
-    if spec and pts >= 5 and spec ~= main then return spec end
+    if spec and pts >= 5 and spec ~= main then
+      if spec == "FURY" and db and (db.furyPvP or db.spec == "FURY_PVP") then return "FURY_PVP" end
+      return spec
+    end
   end
+  if forced and forced ~= "auto" and (not known or known[forced]) then return forced end
   local _, class = UnitClass("player")
   if class == "WARRIOR" then
     if main == "PROT" then
@@ -842,7 +960,7 @@ function E.Weaponmaster(s, link, ctx)
     local mult = (1 - a2 / (a2 + K)) / (1 - A / (A + K))
     s.WDPS = (s.WDPS or 0) + ctx.wdps * (mult - 1)
   elseif kind == "extra" then
-    s.WDPS = (s.WDPS or 0) + 0.05 * f * ctx.wdps * (1 + ctx.wspeed * INSTANTS_PM / 60)
+    s.WDPS = (s.WDPS or 0) + 0.05 * f * ctx.wdps * (1 + ctx.wspeed * InstantsPM() / 60)
   else
     return false
   end

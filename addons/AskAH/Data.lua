@@ -565,6 +565,68 @@ function Data.SnapshotStats()
   c.updated = time()
 end
 
+-- Weapon skills, Defense, hit and XP (0.19.14). Read-only: never expands or
+-- collapses the skill list (that would change the player's Skills tab), so a
+-- line under a collapsed header is missed and c.skillsCollapsed names it.
+function Data.SnapshotSkills()
+  if not AskAHDB then return end
+  local c = Data.Char()
+  if GetNumSkillLines and GetSkillLineInfo then
+    local n = try(GetNumSkillLines) or 0
+    local skills, header, collapsed = {}, nil, {}
+    for i = 1, n do
+      -- 7 returns needed (max rank is the 7th); try() keeps only 5.
+      local ok, name, isHeader, isExpanded, rank, temp, mod, max = pcall(GetSkillLineInfo, i)
+      if ok and name and not Secret(rank) then
+        if isHeader then
+          header = name
+          if not isExpanded then collapsed[#collapsed + 1] = name end
+        else
+          skills[name] = { rank = rank, max = max, mod = mod, temp = temp, cat = header }
+        end
+      end
+    end
+    if next(skills) then
+      c.skills = skills
+      c.skillsCollapsed = #collapsed > 0 and collapsed or nil
+    end
+  end
+  local w = {}
+  local hit = GetHitModifier and try(GetHitModifier)
+  if hit and not Secret(hit) then w.hitMod = hit end
+  if GetCombatRatingBonus and CR_HIT_MELEE then
+    local r = try(GetCombatRatingBonus, CR_HIT_MELEE)
+    if r and not Secret(r) then w.hitRating = r end
+  end
+  local crit = GetCritChance and try(GetCritChance)
+  if crit and not Secret(crit) then w.crit = crit end
+  local base, pos, neg = try(UnitAttackPower, "player")
+  if base and not Secret(base) then w.ap = base + (pos or 0) + (neg or 0) end
+  local mh, oh = try(UnitAttackSpeed, "player")
+  if mh and not Secret(mh) then w.speed = mh end
+  local xp, xpMax = try(UnitXP, "player"), try(UnitXPMax, "player")
+  if xp and not Secret(xp) then
+    w.level = UnitLevel("player")
+    w.xp, w.xpMax = xp, xpMax
+    w.rested = GetXPExhaustion and try(GetXPExhaustion) or nil
+  end
+  -- Which spec the tooltip scores for, and what the talents say (0.19.15)
+  local E = ns.Effects
+  if E and E.ActiveGroup and E.GroupSpec then
+    local g = try(E.ActiveGroup)
+    w.talentGroup = g
+    w.groups = try(E.NumGroups)
+    local s1, p1 = try(E.GroupSpec, 1)
+    local s2, p2 = try(E.GroupSpec, 2)
+    w.spec1 = s1 and (s1 .. " " .. tostring(p1)) or nil
+    w.spec2 = s2 and (s2 .. " " .. tostring(p2)) or nil
+    if E.GroupPoints then w.points1, w.points2 = try(E.GroupPoints, 1), try(E.GroupPoints, 2) end
+  end
+  if ns.Tooltip and ns.Tooltip.Spec then w.tooltipSpec = try(ns.Tooltip.Spec) end
+  w.t = time()
+  c.combat = w
+end
+
 -------------------------------------------------------------------------------
 -- Inventory
 -------------------------------------------------------------------------------
@@ -741,6 +803,7 @@ local function Refresh()
     if Data.SnapshotStats() == "secret" then C_Timer.After(10, Refresh) end
     Data.SnapshotInventory()
     pcall(Data.SnapshotQuests)
+    if not InCombatLockdown() then pcall(Data.SnapshotSkills) end
     ns.RefreshWindow()
     if ns.Deals and ns.Deals.QueueRefresh then ns.Deals.QueueRefresh() end
   end)
@@ -753,6 +816,7 @@ for _, ev in ipairs({
   "PLAYER_MONEY", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED", "ENCOUNTER_END", "UNIT_INVENTORY_CHANGED",
   "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "PLAYER_LOGOUT",
   "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "UPDATE_FACTION",
+  "SKILL_LINES_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED",
 }) do
   pcall(live.RegisterEvent, live, ev)
 end

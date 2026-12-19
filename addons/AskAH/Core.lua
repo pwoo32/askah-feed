@@ -54,6 +54,7 @@ local HELP = {
     { "deposits on|off", "deposit on each of your auctions in the AH Auctions tab, and the total" },
     { "accuracy", "how well the sell chances have matched what really sold" },
     { "losses [days]", "AH cut and lost deposits, per AH and per item that didn't sell" },
+    { "flips [days]", "what each item you bought at the AH made or lost so far" },
     { "scan", "scan the whole AH (stand at the AH)" },
   } },
   { "Gear and crafting", {
@@ -62,6 +63,7 @@ local HELP = {
     { "spec <spec>", "which spec gear advice uses (auto, prot, arms, fury, ...)" },
     { "fury-pvp on|off", "score your Fury talent set with the common dual-wield 17/34/0 PvP profile" },
     { "focus threat|balanced|survival", "Prot gear advice: favor damage/threat, both, or staying alive" },
+    { "mode pvp|pve|auto", "Arms/Fury gear advice for PvP or PvE (sim weights); auto = PvP in battlegrounds" },
     { "offspec auto|arms|prot|fury|fury-pvp|off", "dual spec: which other spec gear tooltips also check (auto = your second talent spec)" },
     { "gear", "save your worn and bagged gear with AskAH's scores, to check its picks" },
     { "pawn [auto|off|<scale>]", "score gear with your Ask Mr. Robot scale in Pawn (auto), or not" },
@@ -178,6 +180,19 @@ SlashCmdList.ASKAH = function(msg)
       Print("gear advice now uses: " .. (ns.Tooltip.SPEC_NAMES[ns.Tooltip.Spec()] or v) .. (v == "AUTO" and " (auto)" or ""))
     else
       Print("current spec for gear advice: " .. (ns.Tooltip.SPEC_NAMES[ns.Tooltip.Spec()] or "?"))
+      -- what the talents say, so a wrong spec can be traced (0.19.16)
+      local E = ns.Effects
+      if E and E.GroupPoints then
+        local okA, act = pcall(E.ActiveGroup)
+        local okN, n = pcall(E.NumGroups)
+        for g = 1, math.max(1, (okN and n) or 1) do
+          local okP, pts = pcall(E.GroupPoints, g)
+          print(("   talents %d%s: %s"):format(g, (okA and act == g) and " (active)" or "", (okP and pts) or "can't read"))
+        end
+        local okO, off = pcall(E.OffSpec, ns.Tooltip.Spec())
+        print("   other spec line: " .. ((okO and off) and (ns.Tooltip.SPEC_NAMES[off] or off) or "none")
+          .. "; saved setting: " .. tostring(AskAHDB.spec or "auto") .. ", fury-pvp " .. tostring(AskAHDB.furyPvP))
+      end
       print("   /askah spec auto|prot|arms|fury|rogue|hunter|caster|healer|hybrid; use /askah fury-pvp on for the Fury PvP profile")
     end
   elseif cmd == "fury-pvp" then
@@ -211,6 +226,17 @@ SlashCmdList.ASKAH = function(msg)
         for _, sc in ipairs(list) do names[#names + 1] = tostring(sc.LocalizedName or sc.Name) end
         if #names > 0 then print("   Pawn scales: " .. table.concat(names, ", ")) end
       end
+    end
+  elseif cmd == "mode" then
+    local v = rest:lower()
+    if v == "pvp" or v == "pve" or v == "auto" then
+      AskAHDB.gearMode = (v ~= "auto") and v or nil
+      Print("gear advice mode: " .. v .. (v == "auto" and " (PvP in battlegrounds and arenas, PvE elsewhere)" or "") .. ". Arms and Fury use WoWSims Forever weights.")
+    else
+      local SS = ns.SimScore
+      Print("gear advice mode: " .. (AskAHDB.gearMode or "auto") .. (SS and (" (now " .. SS.Mode() .. ")") or "") .. ".  /askah mode pvp|pve|auto")
+      local m = SS and SS.Meta()
+      if m then print("   weights: " .. m.source) end
     end
   elseif cmd == "focus" then
     local v = rest:lower()
@@ -295,6 +321,8 @@ SlashCmdList.ASKAH = function(msg)
     else ns.Sales.Toggle() end
   elseif cmd == "deposits" or cmd == "deposit" then
     if ns.Deposits then ns.Deposits.Command(rest) end
+  elseif cmd == "flips" or cmd == "flip" or cmd == "buys" then
+    if ns.Flips then ns.Flips.Report(tonumber(rest)) end
   elseif cmd == "losses" or cmd == "loss" then
     if ns.Sell and ns.Sell.Losses then ns.Sell.Losses(tonumber(rest)) end
   elseif cmd == "accuracy" then

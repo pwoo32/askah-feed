@@ -559,6 +559,10 @@ local HELP = {
   { "Road to 60", {
     { "60", "or: route - step-by-step 56-60 plan: Hyjal, every dungeon quest, Onyxia/UBRS/Scholomance keys, Tier 0.5, raids; ticks itself" },
     { "next", "print the next step of the Road to 60 and pin it on your map" },
+    { "hyjal", "fastest Mount Hyjal route to 60, with the Horn of Ve'han chain; ticks itself" },
+    { "hyjal next", "print the next Hyjal step and pin it on your map" },
+    { "horn", "Horn of Ve'han chain from where you are, every objective pinned" },
+    { "guides", "the guides menu (also: Guides button, or Ctrl-click the minimap button)" },
   } },
   { "Prot BiS", {
     { "bis", "where to get every pre-raid BiS piece: boss, drop chance, quest giver, vendor, recipe, BoE/AH; ticks what you own" },
@@ -597,6 +601,15 @@ SlashCmdList.ASKQUEST = function(msg)
   end
   if (lower == "60" or lower == "route" or lower == "road" or lower == "road to 60" or lower == "attune" or lower == "attunements") and ns.Route then
     ns.Route.Toggle()
+    return
+  end
+  if (lower == "guides" or lower == "guide") and ns.GuideMenu then ns.GuideMenu() return end
+  if (lower == "horn" or lower == "horn next") and ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.horn then
+    if lower == "horn next" then ns.Route.PrintNext("horn") else ns.Route.Open("horn") end
+    return
+  end
+  if (lower == "hyjal" or lower == "hyjal next") and ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.hyjal then
+    if lower == "hyjal next" then ns.Route.PrintNext("hyjal") else ns.Route.Toggle("hyjal") end
     return
   end
   if (lower == "bis" or lower == "gear" or lower == "prot bis") and ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.bis then

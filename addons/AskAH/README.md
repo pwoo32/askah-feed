@@ -45,6 +45,19 @@ Gear shows its item level in three places (turn each off in Esc > Options > AddO
 - `/askah worth` - value of your bags at AH prices
 - Item tooltips get an "AH (AskAH)" price line once a price is known
 
+## Gear scoring from sims (0.20.0)
+
+Arms and Fury gear advice (level 50+) uses stat weights from **WoWSims Forever** runs (Dec 16 2026, 20,000 iterations each), not guide numbers:
+
+- **Arms** was simmed on your own saved gear, **Fury 2H** too, **Fury dual-wield** on Pre-BiS gear.
+- **PvE** = level 63 boss with raid buffs. **PvP** = level 60 plate target (4000 armor), 30 second fights, no raid buffs. In PvP, Stamina and armor count as "damage you deal before you die", at half weight (a judgment call, not a sim result).
+- **Hit** is valued at your current hit %: the sim's damage curve, so it fades out at the cap instead of dropping off a cliff.
+- **Weapon skill**: a weapon type you haven't trained shows "Right now, with your weapon skills: X% total damage" and how much the gap costs (sim: 73 points short is about 48% less damage in PvE, 65% in PvP).
+- **Prot at 58+** uses the sim's Prot EP (threat + survival, Stamina = 1).
+- `/askah mode pvp|pve|auto` picks the main verdict; Shift shows the other one. Auto = PvP inside battlegrounds and arenas.
+
+Checked against full sims of 10 real item swaps on your gear: the new weights are off by 5 DPS on average (old weights: 11), and rank the swaps far closer to the sim. Not checked by that test: procs and Weaponmaster, which AskAH adds from the tooltip text.
+
 ## Live data it reads
 - Auction house: full scan (C_AuctionHouse.ReplicateItems, or QueryAuctionItems getAll on classic-style clients) plus every search you do
 - Character: level, health, primary stats, armor, attack power, defense, dodge/parry/block, block value, crit, gold, equipped gear
@@ -69,7 +82,7 @@ Each profession card (`ProfTips.lua`) shows:
 The list is rebuilt from the client whenever your skills change, so an unlearned profession disappears and a new one shows up right away.
 
 ## Full guide and shopping list (0.19.0)
-The Full guide window lists every guide down the left (0.19.3): every profession with a guide (yours first, then planned, then the rest from skill 1, each with its shopping list), the Guide tab's topics shown whole (Gold, Prot BiS, Commerce Authority, leveling, class), and AskQuest's Road to 60 and Alterac Valley, which open in AskQuest's own windows. Since 0.19.10 it also lists Prot BiS (where to get it), which opens AskQuest's `/aq bis` guide; the Guide tab's Prot BiS slot list now names the exact boss, drop chance, quest giver, vendor price or recipe for every piece.
+The Full guide window lists every guide down the left (0.19.3): every profession with a guide (yours first, then planned, then the rest from skill 1, each with its shopping list), the Guide tab's topics shown whole (Gold, Prot BiS, Commerce Authority, leveling, class), and AskQuest's Road to 60 and Alterac Valley, which open in AskQuest's own windows.
 
 **Full guide** (button in the Guide window, "Shopping list" above the AH, the minimap menu, or `/askah route [profession]`) opens the whole route for a profession you have or planned: every step from your skill with its crafts, mats and cost, where to train at each cap, recipes to learn, the cooldown it leads to, and the shopping list (need, have in bags + bank, still to buy, price each, total). Vendor items (thread, dyes, vials) are marked "vendor".
 

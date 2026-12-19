@@ -879,7 +879,7 @@ local function ShowCopy(text)
 end
 
 local function EnsureMini()
-  if mini then return end
+  if mini then return mini end
   mini = CreateFrame("Button", "AskAHShopRestoreButton", UIParent, "UIPanelButtonTemplate")
   mini:SetSize(82, 26)
   local p = AskAHDB.shopMiniPos
@@ -905,6 +905,7 @@ local function EnsureMini()
   end)
   mini:SetScript("OnLeave", GameTooltip_Hide)
   mini:Hide()
+  return mini
 end
 
 function S.Export()
@@ -1043,7 +1044,7 @@ local function Create()
     Refresh()
   end)
   tinsert(UISpecialFrames, "AskAHShopWindow")
-  win:SetScript("OnHide", function() EnsureMini():Show() end)
+  win:SetScript("OnHide", function() EnsureMini(); if mini then mini:Show() end end)
 end
 
 function S.Show(prof)
