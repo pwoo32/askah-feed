@@ -565,6 +565,68 @@ function Data.SnapshotStats()
   c.updated = time()
 end
 
+-- Weapon skills, Defense, hit and XP (0.19.14). Read-only: never expands or
+-- collapses the skill list (that would change the player's Skills tab), so a
+-- line under a collapsed header is missed and c.skillsCollapsed names it.
+function Data.SnapshotSkills()
+  if not AskAHDB then return end
+  local c = Data.Char()
+  if GetNumSkillLines and GetSkillLineInfo then
+    local n = try(GetNumSkillLines) or 0
+    local skills, header, collapsed = {}, nil, {}
+    for i = 1, n do
+      -- 7 returns needed (max rank is the 7th); try() keeps only 5.
+      local ok, name, isHeader, isExpanded, rank, temp, mod, max = pcall(GetSkillLineInfo, i)
+      if ok and name and not Secret(rank) then
+        if isHeader then
+          header = name
+          if not isExpanded then collapsed[#collapsed + 1] = name end
+        else
+          skills[name] = { rank = rank, max = max, mod = mod, temp = temp, cat = header }
+        end
+      end
+    end
+    if next(skills) then
+      c.skills = skills
+      c.skillsCollapsed = #collapsed > 0 and collapsed or nil
+    end
+  end
+  local w = {}
+  local hit = GetHitModifier and try(GetHitModifier)
+  if hit and not Secret(hit) then w.hitMod = hit end
+  if GetCombatRatingBonus and CR_HIT_MELEE then
+    local r = try(GetCombatRatingBonus, CR_HIT_MELEE)
+    if r and not Secret(r) then w.hitRating = r end
+  end
+  local crit = GetCritChance and try(GetCritChance)
+  if crit and not Secret(crit) then w.crit = crit end
+  local base, pos, neg = try(UnitAttackPower, "player")
+  if base and not Secret(base) then w.ap = base + (pos or 0) + (neg or 0) end
+  local mh, oh = try(UnitAttackSpeed, "player")
+  if mh and not Secret(mh) then w.speed = mh end
+  local xp, xpMax = try(UnitXP, "player"), try(UnitXPMax, "player")
+  if xp and not Secret(xp) then
+    w.level = UnitLevel("player")
+    w.xp, w.xpMax = xp, xpMax
+    w.rested = GetXPExhaustion and try(GetXPExhaustion) or nil
+  end
+  -- Which spec the tooltip scores for, and what the talents say (0.19.15)
+  local E = ns.Effects
+  if E and E.ActiveGroup and E.GroupSpec then
+    local g = try(E.ActiveGroup)
+    w.talentGroup = g
+    w.groups = try(E.NumGroups)
+    local s1, p1 = try(E.GroupSpec, 1)
+    local s2, p2 = try(E.GroupSpec, 2)
+    w.spec1 = s1 and (s1 .. " " .. tostring(p1)) or nil
+    w.spec2 = s2 and (s2 .. " " .. tostring(p2)) or nil
+    if E.GroupPoints then w.points1, w.points2 = try(E.GroupPoints, 1), try(E.GroupPoints, 2) end
+  end
+  if ns.Tooltip and ns.Tooltip.Spec then w.tooltipSpec = try(ns.Tooltip.Spec) end
+  w.t = time()
+  c.combat = w
+end
+
 -------------------------------------------------------------------------------
 -- Inventory
 -------------------------------------------------------------------------------
@@ -741,6 +803,7 @@ local function Refresh()
     if Data.SnapshotStats() == "secret" then C_Timer.After(10, Refresh) end
     Data.SnapshotInventory()
     pcall(Data.SnapshotQuests)
+    if not InCombatLockdown() then pcall(Data.SnapshotSkills) end
     ns.RefreshWindow()
     if ns.Deals and ns.Deals.QueueRefresh then ns.Deals.QueueRefresh() end
   end)
@@ -751,8 +814,9 @@ local live = CreateFrame("Frame")
 for _, ev in ipairs({
   "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
   "PLAYER_MONEY", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED", "ENCOUNTER_END", "UNIT_INVENTORY_CHANGED",
-  "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "PLAYER_LOGOUT",
+  "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "PLAYER_LOGOUT",
   "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "UPDATE_FACTION",
+  "SKILL_LINES_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED",
 }) do
   pcall(live.RegisterEvent, live, ev)
 end
@@ -766,12 +830,46 @@ live:SetScript("OnEvent", function(_, event, arg1)
     end
     return
   end
-  if event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
-    Data.SnapshotBank(event == "BANKFRAME_OPENED")
+  -- Read the bank only while it's open: away from it the game reports the
+  -- bank as empty (Dec 10: a slot change away from the bank saved only the
+  -- keyring, so AskAH thought the bank held nothing).
+  if event == "BANKFRAME_CLOSED" then
+    live.bankOpen = nil
+  elseif event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
+    if event == "BANKFRAME_OPENED" then live.bankOpen = true end
+    if live.bankOpen then Data.SnapshotBank(event == "BANKFRAME_OPENED") end
   elseif event == "PLAYER_LOGOUT" then
     -- the game reports empty bags/zero stats while logging out: don't save that
     return
   else
     Refresh()
+  end
+end)
+
+-- Saved-data cleanup at login: drop auction prices, scan times and character
+-- copies left under a realm name the game no longer reports (Forever renamed
+-- the realm to "" in Nov 2026, leaving ~3 MB of old prices in AskAHDB). Only
+-- keys whose AH hasn't been scanned for 14 days go; your current ones stay.
+local prune = CreateFrame("Frame")
+prune:RegisterEvent("PLAYER_LOGIN")
+prune:SetScript("OnEvent", function(self)
+  self:UnregisterAllEvents()
+  if not AskAHDB then return end
+  local cur = { [Data.KeyFor("faction")] = true, [Data.KeyFor("neutral")] = true }
+  local starts, old = AskAHDB.lastScanStart or {}, time() - 14 * 86400
+  for _, t in ipairs({ "prices", "lastScan", "lastScanStart" }) do
+    local tbl = AskAHDB[t]
+    if type(tbl) == "table" then
+      for k in pairs(tbl) do
+        if not cur[k] and (starts[k] or 0) < old then tbl[k] = nil end
+      end
+    end
+  end
+  local chars, me = AskAHDB.chars, CharKey()
+  if type(chars) == "table" and chars[me] then
+    local name = UnitName("player") or "?"
+    for k in pairs(chars) do
+      if k ~= me and k:sub(1, #name + 3) == name .. " - " then chars[k] = nil end
+    end
   end
 end)

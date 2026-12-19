@@ -61,12 +61,14 @@ function ns.Money(c)
   return table.concat(out, " ")
 end
 
--- Gold: Blizzard API data first, then what you saw in game, then the database.
+-- Gold: what the game showed, then the Blizzard API, then the bundled database.
 local function Gold(id, q)
+  local learned = AskQuestDB.liveQuestData and AskQuestDB.liveQuestData[id]
+  if learned and learned.gold ~= nil then return learned.gold end
+  local seen = AskQuestDB.gold and AskQuestDB.gold[id]
+  if seen ~= nil then return seen end
   local api = ns.blizzGold and ns.blizzGold[id]
   if api then return api end
-  local seen = AskQuestDB.gold and AskQuestDB.gold[id]
-  if seen then return seen end
   return q[GOLD]
 end
 ns.Gold = Gold
@@ -176,6 +178,41 @@ local function QuestieField(id, field)
 end
 
 ns.QuestieField = QuestieField
+local questKindCache = {}
+function ns.QuestieKind(id)
+  if questKindCache[id] ~= nil then return questKindCache[id] or nil end
+  if not questieDB then QuestieField(id, "name") end
+  if not questieDB then return nil end
+
+  -- Prefer Questie's semantic predicates and constants; tag IDs can vary by
+  -- client flavor and Questie applies its own Forever corrections.
+  for _, method in ipairs({ "IsDungeonQuest", "IsRaidQuest" }) do
+    if type(questieDB[method]) == "function" then
+      local ok, value = pcall(questieDB[method], id)
+      if ok and value then questKindCache[id] = 2; return 2 end
+    end
+  end
+  if type(questieDB.IsGroupQuest) == "function" then
+    local ok, value = pcall(questieDB.IsGroupQuest, id)
+    if ok and value then questKindCache[id] = 1; return 1 end
+  end
+
+  local tag
+  if type(questieDB.GetQuestTagInfo) == "function" then
+    local ok, value = pcall(questieDB.GetQuestTagInfo, id)
+    if ok and type(value) == "number" then tag = value end
+  end
+  local ids = questieDB.questTagIds or {}
+  if tag ~= nil and ids.ELITE ~= nil and tag == ids.ELITE then questKindCache[id] = 1; return 1 end
+  if tag ~= nil and ((ids.DUNGEON ~= nil and tag == ids.DUNGEON)
+      or (ids.RAID ~= nil and tag == ids.RAID)
+      or (ids.RAID_10 ~= nil and tag == ids.RAID_10)
+      or (ids.RAID_25 ~= nil and tag == ids.RAID_25)) then
+    questKindCache[id] = 2; return 2
+  end
+  if tag ~= nil then questKindCache[id] = false end
+  return nil
+end
 function ns.HasQuestie()
   if not questieDB then QuestieField(7, "name") end -- loads it if Questie is ready
   return questieDB ~= nil
@@ -519,6 +556,23 @@ local HELP = {
     { "guide on|off", "let \"best for me\" follow the leveling guide" },
     { "offspec auto|arms|prot|fury|off", "dual spec: also check rewards for your other spec" },
   } },
+  { "Road to 60", {
+    { "60", "or: route - step-by-step 56-60 plan: Hyjal, every dungeon quest, Onyxia/UBRS/Scholomance keys, Tier 0.5, raids; ticks itself" },
+    { "next", "print the next step of the Road to 60 and pin it on your map" },
+    { "hyjal", "fastest Mount Hyjal route to 60, with the Horn of Ve'han chain; ticks itself" },
+    { "hyjal next", "print the next Hyjal step and pin it on your map" },
+    { "horn", "Horn of Ve'han chain from where you are, every objective pinned" },
+    { "guides", "the guides menu (also: Guides button, or Ctrl-click the minimap button)" },
+  } },
+  { "Prot BiS", {
+    { "bis", "where to get every pre-raid BiS piece: boss, drop chance, quest giver, vendor, recipe, BoE/AH; ticks what you own" },
+  } },
+  { "Alterac Valley", {
+    { "av", "Fastest Stormpike Exalted: step-by-step window with coordinates, auto-ticks and a rep bar" },
+    { "av plan", "the old one-page AV plan text" },
+    { "av stats", "your measured rep, honor and XP per match and per hour, and hours left to each standing" },
+    { "av bar on|off", "the in-match timer (says when it's safe to kill Drek'Thar); right-click it for the guide" },
+  } },
 }
 
 local function ShowHelp()
@@ -539,6 +593,31 @@ SlashCmdList.ASKQUEST = function(msg)
   if lower == "help" then ShowHelp() return end
   if lower == "options" or lower == "settings" or lower == "config" then
     if ns.OpenOptions then ns.OpenOptions() end
+    return
+  end
+  if (lower == "av" or lower:match("^av%s")) and ns.AV then
+    ns.AV.Command(strtrim(lower:sub(3)))
+    return
+  end
+  if (lower == "60" or lower == "route" or lower == "road" or lower == "road to 60" or lower == "attune" or lower == "attunements") and ns.Route then
+    ns.Route.Toggle()
+    return
+  end
+  if (lower == "guides" or lower == "guide") and ns.GuideMenu then ns.GuideMenu() return end
+  if (lower == "horn" or lower == "horn next") and ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.horn then
+    if lower == "horn next" then ns.Route.PrintNext("horn") else ns.Route.Open("horn") end
+    return
+  end
+  if (lower == "hyjal" or lower == "hyjal next") and ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.hyjal then
+    if lower == "hyjal next" then ns.Route.PrintNext("hyjal") else ns.Route.Toggle("hyjal") end
+    return
+  end
+  if (lower == "bis" or lower == "gear" or lower == "prot bis") and ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.bis then
+    ns.Route.Toggle("bis")
+    return
+  end
+  if lower == "next" and ns.Route then
+    ns.Route.PrintNext()
     return
   end
   if lower == "guide" then

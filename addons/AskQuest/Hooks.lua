@@ -30,13 +30,11 @@ local function LearnSelected()
   local id = index and index > 0 and LogQuest(index)
   if id and id > 0 then
     local choices, fixed = ns.LiveRewards("log")
-    ns.Learn(id, choices, fixed)
-    if GetQuestLogRewardMoney then
-      local money = GetQuestLogRewardMoney()
-      if money and money > 0 then
-        AskQuestDB.gold = AskQuestDB.gold or {}
-        AskQuestDB.gold[id] = money
-      end
+    local money = GetQuestLogRewardMoney and GetQuestLogRewardMoney()
+    ns.LearnLiveQuest(id, choices, fixed, nil, money)
+    if type(money) == "number" and money >= 0 then
+      AskQuestDB.gold = AskQuestDB.gold or {}
+      AskQuestDB.gold[id] = money
     end
   end
 end
@@ -77,13 +75,13 @@ local function LiveFromGiver()
   local id = GetQuestID and GetQuestID()
   if not id or id == 0 then return end
   local choices, fixed = ns.LiveRewards("quest")
-  ns.Learn(id, choices, fixed)
   local live = {
     choices = choices, fixed = fixed,
     money = GetRewardMoney and GetRewardMoney() or nil,
     xp = GetRewardXP and GetRewardXP() or nil,
     title = GetTitleText and GetTitleText() or nil,
   }
+  ns.LearnLiveQuest(id, choices, fixed, live.xp, live.money)
   return id, live
 end
 
@@ -100,9 +98,12 @@ end
 -- Every quest in your log has its rewards readable from the game, without
 -- opening it: select each entry in turn (quietly), read, then put the
 -- selection back. Fills in rewards the Blizzard API data doesn't have.
-local scanning, lastScan = false, 0
+local scanning, lastScan, retries = false, 0, 0
 local function LearnWholeLog()
   if scanning or not (GetNumQuestLogEntries and SelectQuestLogEntry and GetQuestLogSelection) then return end
+  -- Not inside battlegrounds/arenas: the log can wait until you're back in the world.
+  local inInst, itype = IsInInstance and IsInInstance()
+  if inInst and (itype == "pvp" or itype == "arena") then retries = 0 return end
   if QuestLogFrame and QuestLogFrame:IsShown() then return end -- don't move your selection under you
   scanning = true
   local keep = GetQuestLogSelection()
@@ -126,7 +127,14 @@ local function LearnWholeLog()
   SelectQuestLogEntry(keep or 0)
   scanning = false
   lastScan = GetTime and GetTime() or 0
-  if pending and C_Timer and C_Timer.After then C_Timer.After(3, function() pcall(LearnWholeLog) end) end
+  -- Retry a few times for rewards whose item info hadn't loaded, then stop
+  -- (an item the server never sends used to keep this looping every 3 seconds).
+  if pending and retries < 5 and C_Timer and C_Timer.After then
+    retries = retries + 1
+    C_Timer.After(3, function() pcall(LearnWholeLog) end)
+  else
+    retries = 0
+  end
 end
 ns.LearnWholeLog = LearnWholeLog
 

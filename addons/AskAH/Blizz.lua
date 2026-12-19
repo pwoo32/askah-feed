@@ -46,7 +46,7 @@ function B.Item(id)
 end
 
 local gearCache = {}
--- { armor, dps, speed, min, max, stats = { STR = 5, ... }, set, classes = { [classID] = true }, bind, effects = { ... } }
+-- { armor, dps, speed, min, max, stats = { STR = 5, ... }, set, classes = { [classID] = true }, bind }
 function B.Gear(id)
   id = tonumber(id)
   if not id or not B.Available() then return nil end
@@ -61,10 +61,6 @@ function B.Gear(id)
   if p[8] and p[8] ~= "" then
     c.classes = {}
     for x in p[8]:gmatch("%d+") do c.classes[tonumber(x)] = true end
-  end
-  c.effects = {}
-  for encoded in (p[10] or ""):gmatch("[^;]+") do
-    c.effects[#c.effects + 1] = encoded:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end)
   end
   gearCache[id] = c
   return c
@@ -121,7 +117,10 @@ function B.GetItemInfo(item)
   -- may have changed them (stats, price, binding), so the game's own data wins.
   if it.classic then return unpack(g, 1, 18) end
   local gear = B.Gear(id)
-  g[1], g[3], g[4], g[5], g[11], g[12], g[13] = it.name, it.quality, it.ilvl, it.req, it.sell, it.classID, it.subID
+  -- vendor price: the game's own wins. Forever changed some (Maker's Spark:
+  -- the API says 2g50, the game and the real vendor 50s).
+  local sell = (type(g[11]) == "number") and g[11] or it.sell
+  g[1], g[3], g[4], g[5], g[11], g[12], g[13] = it.name, it.quality, it.ilvl, it.req, sell, it.classID, it.subID
   if (g[9] == nil or g[9] == "") and it.equipLoc ~= "" then g[9] = it.equipLoc end
   if gear and gear.bind then g[14] = gear.bind end
   return unpack(g, 1, 18)
@@ -298,7 +297,7 @@ end
 -------------------------------------------------------------------------------
 function B.CraftReport(prof, n)
   n = n or 15
-  if not B.Available() then ns.Print("no Blizzard data yet (Feed\\AskStatic.ps1 hasn't run).") return end
+  if not B.Available() then ns.Print("no Blizzard data yet (Feed\\Sync.ps1 hasn't downloaded it yet).") return end
   prof = prof and prof:lower() or ""
   local name
   for rid in pairs(AskAHBlizz.recipes) do
@@ -327,7 +326,7 @@ end
 
 function B.Status()
   if not B.Available() then
-    ns.Print("Blizzard game data not loaded yet. It's written by Feed\\AskStatic.ps1 (the feed runs it).")
+    ns.Print("Blizzard game data not loaded yet. It comes from the GitHub feed via Feed\\Sync.ps1.")
     return
   end
   local function count(t) local n = 0; for _ in pairs(t or {}) do n = n + 1 end; return n end
@@ -344,11 +343,11 @@ function B.UpgradesReport(n)
   n = n or 15
   local T = ns.Tooltip
   if not (B.Available() and T and T.UpgradeFor) then
-    ns.Print("no Blizzard item data yet (Feed\\AskStatic.ps1 hasn't run).")
+    ns.Print("no Blizzard item data yet (Feed\\Sync.ps1 hasn't downloaded it yet).")
     return
   end
   if not (type(AskAHFeed) == "table" and type(AskAHFeed.houses) == "table") then
-    ns.Print("no auction feed loaded yet (Feed\\Run-Feed.cmd).")
+    ns.Print("no auction feed loaded yet (Feed\\Sync.ps1 downloads it every 5 minutes).")
     return
   end
   local mine = UnitFactionGroup("player") == "Horde" and "horde" or "alliance"

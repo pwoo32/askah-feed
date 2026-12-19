@@ -23,7 +23,11 @@ local E = {}
 ns.Effects = E
 
 local HITS_TAKEN_PM = 24      -- melee hits you take per minute while tanking
-local INSTANTS_PM = 8         -- Revenge, Sunder, Shield Slam, Thunder Clap... per minute
+-- Instant attacks per minute (procs roll on them too), by the spec being scored:
+-- Prot: Revenge, Sunder, Shield Slam, Thunder Clap (8). Arms: Mortal Strike,
+-- Slam, Overpower, Execute, Sweeping Strikes hits (20). Fury: Bloodthirst,
+-- Whirlwind, Execute, Hamstring (18). Rough counts, not sims (Dec 16 2026).
+local INSTANTS = { PROT = 8, ARMS = 20, FURY = 18, FURY_PVP = 18 }
 local USE_FACTOR = 0.8
 local PCT_TO_RATING = { HIT = 10, CRIT = 14, DODGE = 12, PARRY = 15, BLOCK = 5 } -- Forever item ratings per 1%
 
@@ -31,6 +35,24 @@ local function try(f, ...)
   if type(f) ~= "function" then return nil end
   local ok, a, b, c, d, e, f2, g, h, i, j, k, l, m, n = pcall(f, ...)
   if ok then return a, b, c, d, e, f2, g, h, i, j, k, l, m, n end
+end
+
+-- The spec being scored: E.scoringSpec while a tooltip scores your other
+-- spec, else your active talents; if talents can't be read, a two-hander
+-- with an empty off-hand counts as Arms, anything else as Prot.
+local function InstantsPM()
+  local spec = E.scoringSpec
+  if not spec and E.ActiveSpec then
+    local ok, s = pcall(E.ActiveSpec)
+    if ok then spec = s end
+  end
+  if spec and INSTANTS[spec] then return INSTANTS[spec] end
+  if GetInventoryItemLink and not GetInventoryItemLink("player", 17) then
+    local link = GetInventoryItemLink("player", 16)
+    local loc = link and GetItemInfoInstant and select(4, try(GetItemInfoInstant, link))
+    if loc == "INVTYPE_2HWEAPON" then return INSTANTS.ARMS end
+  end
+  return INSTANTS.PROT
 end
 
 -------------------------------------------------------------------------------
@@ -259,8 +281,8 @@ function E.AddText(s, text, ctx, kind)
     uptime = math.min(1, (dur or 0) / cd) * USE_FACTOR
   elseif kind == "proc" or pct or struck then
     if struck then perMin = (pct and pct / 100 or 1) * HITS_TAKEN_PM
-    elseif pct then perMin = pct / 100 * (60 / ctx.wspeed + INSTANTS_PM)
-    else perMin = (ctx.wspeed / 60) * (60 / ctx.wspeed + INSTANTS_PM) end -- 1 PPM, rolls on instants too
+    elseif pct then perMin = pct / 100 * (60 / ctx.wspeed + InstantsPM())
+    else perMin = (ctx.wspeed / 60) * (60 / ctx.wspeed + InstantsPM()) end -- 1 PPM, rolls on instants too
     uptime = dur and math.min(1, perMin * dur / 60) or 0
   else
     perMin, uptime = 0, 1 -- always on (Equip: +X ...)
@@ -268,6 +290,23 @@ function E.AddText(s, text, ctx, kind)
   Apply(s, inst, buff, uptime, perMin, ctx, kind == "equip" and not (pct or struck))
   return true
 end
+
+-- Stable signature for deduplicating tooltip effects against Blizzard's
+-- fallback descriptions. This lets us fill missing lines without counting an
+-- Equip/Use/proc twice when both sources describe the same effect.
+local function EffectSignature(text, ctx)
+  local parsed = {}
+  if not E.AddText(parsed, text, ctx) then return nil end
+  local parts = {}
+  for key, value in pairs(parsed) do
+    if type(value) == "number" and value ~= 0 then
+      parts[#parts + 1] = key .. "=" .. ("%.4f"):format(value)
+    end
+  end
+  table.sort(parts)
+  return #parts > 0 and table.concat(parts, ";") or nil
+end
+
 
 -- Your weapon context: main-hand DPS and speed (for haste / extra attack / PPM).
 local function MainHand()
@@ -387,20 +426,22 @@ function E.Add(s, link, isWeapon)
   if isWeapon then s.SPEED = wspeed end
   local used = {}
   if isWeapon and (wmDone or E.Weaponmaster(s, link, ctx)) then used[#used + 1] = "Weaponmaster (your talent)" end
-  -- Blizzard's static item response includes spell descriptions, even when the
-  -- client has never loaded the item. Use these only when the tooltip has no
-  -- effect line, so loaded item tooltips remain the single source and don't
-  -- double-count their proc/use effects.
-  local hasTooltipEffect = false
+  -- Merge effects per parsed stat signature. A tooltip may expose one effect
+  -- while omitting another; use Blizzard's item response to fill those gaps.
+  local tooltipEffects = {}
   for _, l in ipairs(lines) do
     local low = Clean(l):lower()
     if low:find("^chance on hit:") or low:find("^use:") or low:find("^equip:") then
-      hasTooltipEffect = true; break
+      local sig = EffectSignature(l, ctx)
+      if sig then tooltipEffects[sig] = true end
     end
   end
-  if not hasTooltipEffect and g and g.effects then
+  if g and g.effects then
     for _, text in ipairs(g.effects) do
-      if E.AddText(s, text, ctx) then used[#used + 1] = text end
+      local sig = EffectSignature(text, ctx)
+      if not sig or not tooltipEffects[sig] then
+        if E.AddText(s, text, ctx) then used[#used + 1] = text end
+      end
     end
   end
   local ench = {}
@@ -438,6 +479,11 @@ function E.Add(s, link, isWeapon)
     if k ~= "DPS" and v > (s[k] or 0) then s[k] = v end
   end
   for k, v in pairs(enchStats) do s[k] = (s[k] or 0) + v end
+  -- Forever's Valor gloves have a server-side +4 Defense effect.
+  if itemID == 16737 and not s.DEFENSE then
+    s.DEFENSE = 4
+    used[#used + 1] = "Forever Equip: Increased Defense +4"
+  end
   return used
 end
 
@@ -451,11 +497,99 @@ end
 -------------------------------------------------------------------------------
 -- Set bonuses: what swapping an item in changes about your active bonuses.
 -------------------------------------------------------------------------------
+-- Built-in set bonuses for sets that gear points to but Blizzard's Forever
+-- API doesn't serve (not in its set index, and a direct lookup is a 404 on
+-- both the Forever and the Classic Era data, checked 2026-12-09). The feed's
+-- sets win when it has them. Bonus text is Forever's own, from the game
+-- client data on outof.games/realms/forever (item-set pages, read
+-- 2026-12-09); 1682 from guildorder.com/games/wow_forever. Lines marked
+-- "approx" were shortened by the source and keep its numbers.
+-- Left out: 1789-1793 (Season of Discovery Leatherworking sets that Forever's
+-- recipe list still carries, but whose items aren't in the Forever game data).
+local FALLBACK_SETS = {
+  [161] = { n = "Defias Leather", i = { 10399, 10400, 10401, 10402, 10403 },
+    e = { "2:+5 Arcane Resistance.", "3:+15 Attack Power against Humanoids.",
+          "4:Melee attacks which strike from behind have a 5% chance to make the target bleed for 70 to 85 damage over 5 sec.", -- approx
+          "5:Increased Daggers +1." } },
+  [162] = { n = "Embrace of the Viper", i = { 6473, 10410, 10411, 10412, 10413 },
+    e = { "2:+10 Intellect.", "3:+10 Attack Power.",
+          "4:Taking damage while at or below 25% health causes you to restore 100 health and mana over 5 sec. This effect can only trigger once every 5 min.",
+          "5:Grants your melee attacks a chance to inflict Dream Venom, stunning the target for 1 sec." } },
+  [163] = { n = "Chain of the Scarlet Crusade", i = { 10328, 10329, 10330, 10331, 10332, 10333 },
+    e = { "2:+10 Shadow Resistance.", "3:+30 Attack Power against Undead.",
+          "4:Taking damage has a 15% chance to grant Enraging Light for 10 sec, causing your melee attacks to deal 20 Holy damage.",
+          "5:Improves your chance to hit by 1.0%.",
+          "6:Taking damage while at or below 20% health grants you a shield, absorbing 480 damage for 10 sec. Can only occur once every 4 min." } },
+  [181] = { n = "Magister's Regalia", i = { 16682, 16683, 16684, 16685, 16686, 16687, 16688, 16689 },
+    e = { "2:+8 All Resistances.", "3:Increases damage and healing done by magical spells and effects by up to 18.",
+          "4:When struck in combat has a 2% chance of freezing the attacker in place for 3 sec.",
+          "5:Your spellcasts have a 5% chance to energize you for 200 mana.", "6:Restores 8 mana per 5 sec." } },
+  [182] = { n = "Vestments of the Devout", i = { 16690, 16691, 16692, 16693, 16694, 16695, 16696, 16697 },
+    e = { "2:+8 All Resistances.", "3:Increases damage and healing done by magical spells and effects by up to 18.",
+          "4:When struck in combat has a 2% chance of shielding the wearer, absorbing 585 damage. Can only occur once every 60 sec.",
+          "5:Your spellcasts have a 5% chance to energize you for 200 mana.", "6:Restores 8 mana per 5 sec." } },
+  [183] = { n = "Dreadmist Raiment", i = { 16698, 16699, 16700, 16701, 16702, 16703, 16704, 16705 },
+    e = { "2:+8 All Resistances.", "3:Increases damage and healing done by magical spells and effects by up to 18.",
+          "4:When struck in combat has a 2% chance of causing the attacker to flee in terror for 2 sec.",
+          "5:Your spellcasts have a 5% chance to heal you for 270 to 330.", "6:Restores 8 mana per 5 sec." } },
+  [184] = { n = "Shadowcraft Armor", i = { 16707, 16708, 16709, 16710, 16711, 16712, 16713, 16721 },
+    e = { "2:+8 All Resistances.", "3:+30 Attack Power.",
+          "4:When struck in combat has a 5% chance to remove a Snare effect from yourself. Can only occur once every 60 sec.", -- approx
+          "5:Chance on melee attack to restore 20 energy.", -- approx
+          "6:Restores 15 health per 5 sec." } },
+  [185] = { n = "Wildheart Raiment", i = { 16706, 16714, 16715, 16716, 16717, 16718, 16719, 16720 },
+    e = { "2:+8 All Resistances.", "3:Increases damage and healing done by magical spells and effects by up to 18.",
+          "3:+30 Attack Power.",
+          "4:When struck in combat, has a 5% chance to increase your movement speed by 10% for 8 sec. Can only occur once every 60 sec.",
+          "5:Your spellcasts have a 5% chance to energize you for 200 mana.", -- approx (also 20 Energy / 10 Rage by form)
+          "6:Restores 8 mana per 5 sec." } },
+  [186] = { n = "Beaststalker Armor", i = { 16674, 16675, 16676, 16677, 16678, 16679, 16680, 16681 },
+    e = { "2:+8 All Resistances.", "3:+30 Attack Power.",
+          "4:When struck in combat, has a 8% chance to remove a Root effect from yourself. Can only occur once every 60 sec.",
+          "5:Your melee and ranged autoattacks have a 5% chance to energize you for 200 mana.", "6:Restores 8 mana per 5 sec." } },
+  [187] = { n = "The Elements", i = { 16666, 16667, 16668, 16669, 16670, 16671, 16672, 16673 },
+    e = { "2:+8 All Resistances.", "3:Increases damage and healing done by magical spells and effects by up to 18.",
+          "4:When struck in melee combat, has a 5% chance of Disarming the attacker for 4 sec. Can only occur once every 60 sec.",
+          "5:Chance on melee autoattack and spellcast to increase your damage and healing done by magical spells and effects by up to 65 for 10 sec.",
+          "6:Restores 8 mana per 5 sec." } },
+  [188] = { n = "Lightforge Armor", i = { 16722, 16723, 16724, 16725, 16726, 16727, 16728, 16729 },
+    e = { "2:+8 All Resistances.", "3:Increases damage and healing done by magical spells and effects by up to 18.",
+          "4:When struck by a harmful spell, has a 7% chance of Silencing the caster for 3 sec. Can only occur once every 60 sec.",
+          "5:Chance on melee autoattack and spellcast to increase your damage and healing done by magical spells and effects by up to 65 for 10 sec.",
+          "6:Restores 8 mana per 5 sec." } },
+  [189] = { n = "Battlegear of Valor", i = { 16730, 16731, 16732, 16733, 16734, 16735, 16736, 16737 },
+    e = { "2:+8 All Resistances.", "3:+15 Strength.",
+          "4:When struck in combat, has a 10% chance to remove a Disarm effect from yourself. Can only occur once every 60 sec.",
+          "5:Chance on melee attack to heal you for 88 to 132 and energize you for 10 Rage.",
+          "6:Restores 15 health per 5 sec." } },
+  [1682] = { n = "Battlegear of Valor", i = { 226764, 226765, 226766, 226767, 226768, 226769, 226770, 226771 },
+    e = { "2:+200 Armor.", "4:+40 Attack Power.",
+          "6:Chance on melee attack to heal you for 88 to 132 and energize you for 10 Rage.",
+          "8:+8 All Resistances." } },
+  -- Forever's crafted Shaman set; only the four pieces in the Forever recipe
+  -- list are known by ID (the set has six). The gear data names the set too.
+  [2111] = { n = "The Spiritcaller's Storm", i = { 276538, 276539, 276540, 276541 },
+    e = { "2:Improves your chance to hit by 1.0%.", "3:Reduces the cooldown of your Earthbind Totem spell by 2 sec.",
+          "4:Increases damage done by your spells and effects by up to 21 when fighting Elementals.",
+          "5:Reduces the cooldown of your Lava Burst spell by 1 sec." } },
+}
+local fallbackOf
 local function SetData(id)
   local B = AskAHBlizzAPI or (ns.Blizz)
-  if not (B and B.SetOf) then return nil end
-  return B.SetOf(id)
+  local sid, set
+  if B and B.SetOf then sid, set = B.SetOf(id) end
+  if set then return sid, set end
+  if not id then return nil end
+  if not fallbackOf then
+    fallbackOf = {}
+    for fsid, fs in pairs(FALLBACK_SETS) do for _, iid in ipairs(fs.i) do fallbackOf[iid] = fsid end end
+  end
+  local g = B and B.Gear and B.Gear(id)
+  local fsid = (g and g.set and FALLBACK_SETS[g.set] and g.set) or fallbackOf[id]
+  if fsid then return fsid, FALLBACK_SETS[fsid] end
+  return nil
 end
+E.SetData = SetData
 
 local function IDof(link) return link and tonumber(link:match("item:(%d+)")) end
 
@@ -481,7 +615,10 @@ function E.SetDelta(newLink, oldLink, score)
     local s = {}
     for _, e in ipairs(set.e or {}) do
       local n, txt = e:match("^(%d+):(.*)$")
-      if n and tonumber(n) <= count then E.AddText(s, (txt:gsub("^Set: ", "")), ctx, "set") end
+      if n and tonumber(n) <= count then
+        local t = txt:gsub("^Set: ", "")
+        if not PlusLine(s, t:lower(), ctx, false) then E.AddText(s, t, ctx, t:lower():find("chance on") and "proc" or "set") end
+      end
     end
     return score(s)
   end
@@ -503,7 +640,9 @@ function E.SetDelta(newLink, oldLink, score)
   end
   if osid and osid ~= sid then
     local have = Have(oset)
-    delta = delta - (Value(oset, have) - Value(oset, have - 1) + Next(oset, have) - Next(oset, have - 1))
+    local loss = Value(oset, have) - Value(oset, have - 1) + Next(oset, have) - Next(oset, have - 1)
+    delta = delta - loss
+    if loss > 0.05 and not text then text = ("breaks set: %d of %d %s"):format(have - 1, #oset.i, oset.n) end
   end
   return delta, text
 end
@@ -611,7 +750,14 @@ local TREE_NAMES = { arms = "ARMS", fury = "FURY", protection = "PROT" }
 function E.NumGroups()
   local n = (GetNumTalentGroups and try(GetNumTalentGroups))
     or (C_SpecializationInfo and C_SpecializationInfo.GetNumSpecGroups and try(C_SpecializationInfo.GetNumSpecGroups))
-  return tonumber(n) or 1
+  n = tonumber(n)
+  if n then return n end
+  local S = C_SpecializationInfo
+  if S and type(S.GetCombatConfigIDForSpecGroup) == "function" then
+    local ok, id = pcall(S.GetCombatConfigIDForSpecGroup, 2)
+    if ok and type(id) == "number" and id > 0 then return 2 end
+  end
+  return 1
 end
 function E.ActiveGroup()
   local g = (GetActiveTalentGroup and try(GetActiveTalentGroup))
@@ -628,9 +774,50 @@ local function TabSpec(class, tab)
   return TREE[class] and TREE[class][tab]
 end
 
--- The tree with the most points in talent group g, and its points.
+local function TraitGroupSpec(g)
+  local S, T = C_SpecializationInfo, C_Traits
+  if not (S and type(S.GetCombatConfigIDForSpecGroup) == "function" and T
+      and type(T.GetConfigInfo) == "function" and type(T.GetTreeNodes) == "function"
+      and type(T.GetNodeInfo) == "function" and type(T.GetGroupDisplayInfoByTreeID) == "function") then return nil, 0 end
+  local ok, configID = pcall(S.GetCombatConfigIDForSpecGroup, g)
+  if not ok or type(configID) ~= "number" or configID <= 0 then return nil, 0 end
+  local okConfig, config = pcall(T.GetConfigInfo, configID)
+  if not okConfig or type(config) ~= "table" or type(config.treeIDs) ~= "table" then return nil, 0 end
+  local _, class = UnitClass("player")
+  local totals, names = {}, {}
+  for _, treeID in ipairs(config.treeIDs) do
+    local okDisplay, displays = pcall(T.GetGroupDisplayInfoByTreeID, treeID)
+    if okDisplay and type(displays) == "table" then
+      for _, d in ipairs(displays) do
+        if type(d) == "table" and type(d.groupID) == "number" then
+          local name = type(d.displayName) == "string" and TREE_NAMES[d.displayName:lower()]
+          if not name and TREE[class] then name = TREE[class][(tonumber(d.orderIndex) or 0) + 1] end
+          names[d.groupID], totals[d.groupID] = name, totals[d.groupID] or 0
+        end
+      end
+    end
+    local okNodes, nodeIDs = pcall(T.GetTreeNodes, treeID)
+    if okNodes and type(nodeIDs) == "table" then
+      for _, nodeID in ipairs(nodeIDs) do
+        local okNode, info = pcall(T.GetNodeInfo, configID, nodeID)
+        if okNode and type(info) == "table" and type(info.groupIDs) == "table" then
+          local rank = info.ranksPurchased
+          if type(rank) ~= "number" or rank <= 0 then rank = info.activeRank or 0 end
+          if type(rank) == "number" and (not issecretvalue or not issecretvalue(rank)) then
+            for _, groupID in ipairs(info.groupIDs) do if totals[groupID] ~= nil then totals[groupID] = totals[groupID] + rank end end
+          end
+        end
+      end
+    end
+  end
+  local best, bestPts = nil, 0
+  for groupID, pts in pairs(totals) do if pts > bestPts then best, bestPts = names[groupID], pts end end
+  return best, bestPts
+end
+
+-- Forever exposes talent groups through C_Traits; older clients use legacy globals.
 function E.GroupSpec(g)
-  if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then return nil, 0 end
+  if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then return TraitGroupSpec(g) end
   local _, class = UnitClass("player")
   local best, bestPts = nil, 0
   for tab = 1, (tonumber(try(GetNumTalentTabs)) or 0) do
@@ -641,6 +828,23 @@ function E.GroupSpec(g)
     if pts > bestPts then best, bestPts = TabSpec(class, tab), pts end
   end
   return best, bestPts
+end
+
+function E.GroupPoints(g)
+  if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then
+    local spec, pts = TraitGroupSpec(g)
+    return spec and (spec .. " " .. pts) or nil
+  end
+  local _, class = UnitClass("player")
+  local parts = {}
+  for tab = 1, (tonumber(try(GetNumTalentTabs)) or 0) do
+    local pts = 0
+    for i = 1, (tonumber(try(GetNumTalents, tab, false, false)) or 0) do
+      pts = pts + (tonumber((select(5, try(GetTalentInfo, tab, i, false, false, g)))) or 0)
+    end
+    parts[#parts + 1] = tostring(TabSpec(class, tab) or tab) .. " " .. pts
+  end
+  return table.concat(parts, " / ")
 end
 
 -- Your active spec from your talents (5+ points), or nil.
@@ -657,15 +861,28 @@ function E.OffSpec(main, known)
   local db = DB()
   local forced = db and db.offspec
   if forced == "off" then return nil end
-  if forced and forced ~= "auto" and (not known or known[forced]) then return forced end
+  -- A saved manual choice can outlive a talent change (for example, a former
+  -- Fury selection after the second group was changed to Arms). Read the
+  -- actual inactive talent group first; only use the manual preference when
+  -- the client cannot identify that group.
   if E.NumGroups() >= 2 then
     local g = (E.ActiveGroup() == 1) and 2 or 1
     local spec, pts = E.GroupSpec(g)
-    if spec and pts >= 5 and spec ~= main then return spec end
+    if spec and pts >= 5 and spec ~= main then
+      if spec == "FURY" and db and (db.furyPvP or db.spec == "FURY_PVP") then return "FURY_PVP" end
+      return spec
+    end
   end
+  if forced and forced ~= "auto" and (not known or known[forced]) then return forced end
   local _, class = UnitClass("player")
   if class == "WARRIOR" then
-    if main == "PROT" then return "ARMS" elseif main == "ARMS" or main == "FURY" then return "PROT" end
+    if main == "PROT" then
+      -- The owner's intended second spec is Fury PvP. Prefer that profile
+      -- when talent-group inspection is unavailable, rather than assuming
+      -- every Protection Warrior's other spec is Arms.
+      if db and (db.furyPvP or db.spec == "FURY_PVP") then return "FURY_PVP" end
+      return "ARMS"
+    elseif main == "ARMS" or main == "FURY" or main == "FURY_PVP" then return "PROT" end
   end
 end
 
@@ -681,7 +898,9 @@ end
 -- The gear you last wore in a spec (slot -> link), or nil if never seen.
 function E.SpecGear(spec)
   local g = GearDB()
-  return g and spec and g[spec]
+  if not (g and spec) then return nil end
+  -- Fury PvP changes the comparison profile, not the actual talent set or gear.
+  return g[spec] or (spec == "FURY_PVP" and g.FURY) or (spec == "FURY" and g.FURY_PVP)
 end
 function E.SaveSpecGear(spec)
   local g = GearDB()
@@ -741,7 +960,7 @@ function E.Weaponmaster(s, link, ctx)
     local mult = (1 - a2 / (a2 + K)) / (1 - A / (A + K))
     s.WDPS = (s.WDPS or 0) + ctx.wdps * (mult - 1)
   elseif kind == "extra" then
-    s.WDPS = (s.WDPS or 0) + 0.05 * f * ctx.wdps * (1 + ctx.wspeed * INSTANTS_PM / 60)
+    s.WDPS = (s.WDPS or 0) + 0.05 * f * ctx.wdps * (1 + ctx.wspeed * InstantsPM() / 60)
   else
     return false
   end

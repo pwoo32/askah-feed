@@ -37,7 +37,7 @@ local MIN_MARGIN = 1.15    -- at least 15% over what you pay
 local GAP_AT = 0.70        -- cheapest listings at 70% or less of the next ones
 local CRAZY_AT = 2.0       -- listed at twice the usual price
 local MAX_ROWS = 12        -- per section
-local DEALS_V = 2          -- saved deal lists from before this are worked out again
+local DEALS_V = 4          -- saved deal lists from before this are worked out again
 -- Will the relist sell? A deal is only shown when, at the price you'd relist at:
 local MIN_SPD = 1          -- it sells at least once a day at that AH (measured)
 local MIN_CHANCE = 0.5     -- each listing has 50%+ chance to sell before it runs out
@@ -55,9 +55,46 @@ end
 local function Money(c) return ns.Data.Money(c) end
 
 local function Vendor(itemID)
+  -- a price the game itself showed before wins (saved, Flips.lua)
+  local saved = ns.Flips and ns.Flips.SavedVendor and ns.Flips.SavedVendor(itemID)
+  if saved then return saved > 0 and saved or nil end
   local sell = select(11, try(GII, itemID))
   return (type(sell) == "number" and sell > 0) and sell or nil
 end
+
+-- How sure is the vendor price? Returns pay, status:
+--   "paid"    a vendor really paid you this for one (Flips.lua records it)
+--   "nopay"   a vendor refused it or paid nothing: never a vendor deal
+--   "game"    the game's own item data (its tooltip's Sell Price): real.
+--             Blizzard's web API was wrong for Forever's Naxx reagents
+--             (2g50 there, 50s in game, Dec 2026)
+--   "suspect" the AH has stayed under the vendor price for 3+ scans while
+--             it keeps selling. If vendors really paid that, someone would
+--             have bought them all: the vendor price in the item data is
+--             probably wrong (seen on Forever's own items, Dec 2026: six
+--             Naxx-tier reagents listed at 2.5g vendor, hundreds sat at
+--             0.5-2g for 390 scans). Test with one first.
+--   "new"     the game hasn't loaded the item yet: not sure.
+local function VendorCheck(itemID, e)
+  local paid = ns.Flips and ns.Flips.VendorPaid and ns.Flips.VendorPaid(itemID)
+  if paid then return paid, paid > 0 and "paid" or "nopay" end
+  -- the game's own price (its tooltip's Sell Price) is the real one;
+  -- Blizzard's API data is only a stand-in until the game loads the item
+  local game = ns.Flips and ns.Flips.GameVendor and ns.Flips.GameVendor(itemID)
+  if game then
+    if game <= 0 then return nil, "nopay" end
+    return game, "game"
+  end
+  -- not loaded yet: Blizzard's API price is only a guess (Forever changed
+  -- some), so nothing is sure until the game confirms it
+  local vend = Vendor(itemID)
+  if not vend then return nil, "nopay" end
+  if e and (e.prevSeen or 0) >= MIN_SEEN and e.prevAvg and math.min(e.prevAvg, e.avg or e.prevAvg) < vend * 0.95 then
+    return vend, "suspect"
+  end
+  return vend, "new"
+end
+D.VendorCheck = VendorCheck
 
 local function NameOf(itemID, e)
   return (e and e.n) or (try(GII, itemID)) or ("item " .. itemID)
@@ -96,16 +133,26 @@ local function CheckItem(itemID, rows, e, which, full)
   local vend = Vendor(itemID)
   local deposit = (vend or 0) * dep
 
-  -- 1. Below the vendor price: sure profit, no AH cut.
-  if vend then
-    local qty, profit, top = 0, 0, 0
+  -- 1. Below the vendor price: sure profit, no AH cut. Only as sure as the
+  -- vendor price, so it is checked (VendorCheck): what a vendor really paid
+  -- you wins, then the lower of the game's and the API's price.
+  -- (cheap pre-check first: VendorCheck reads tooltips, too slow for every item)
+  local vpay = vend and rows[1][1] < vend and VendorCheck(itemID, e)
+  if vpay and vpay > 0 then
+    -- walk the listings cheapest first and stop at the first one that no
+    -- longer pays: that count is exactly what to type in the quantity box
+    -- (the AH fills a purchase cheapest first)
+    local qty, profit, top, cost, steps = 0, 0, 0, 0, {}
     for _, r in ipairs(rows) do
-      if r[1] >= vend then break end
-      qty, profit, top = qty + r[2], profit + (vend - r[1]) * r[2], r[1]
+      if r[1] >= vpay then break end
+      qty, profit, top, cost = qty + r[2], profit + (vpay - r[1]) * r[2], r[1], cost + r[1] * r[2]
+      local last = steps[#steps]
+      if last and last[1] == r[1] then last[2] = last[2] + r[2] else steps[#steps + 1] = { r[1], r[2] } end
     end
     if profit >= 5 * 100 then
       res.vendor = { id = itemID, n = NameOf(itemID, e), qty = qty, buy = rows[1][1],
-        upto = top, sell = vend, profit = profit }
+        upto = top, sell = vpay, profit = profit, cost = cost, steps = steps,
+        one = vpay - rows[1][1] }
     end
   end
 
@@ -126,12 +173,25 @@ local function CheckItem(itemID, rows, e, which, full)
       local visible = 0
       for _, r in ipairs(rows) do visible = visible + r[2] end
       local cut_off = visible < (e.q or 0)
+      -- You can only buy what sells in about a day (SELL_DAYS), and your
+      -- relist has to go just under the cheapest listing you leave up. So
+      -- walk the listings unit by unit, stop at that many, and price the
+      -- relist at the listing right after it. Before this, the relist price
+      -- came from the end of the whole cheap run (e.g. 243 crates up to 69s)
+      -- while the buy was cut to a day's sales (55), so the "relist at 69s"
+      -- sat behind ~190 cheaper listings at 1-2s.
+      local most = (e.spd and (e.spdN or 0) >= 1) and math.max(1, math.floor(e.spd * SELL_DAYS)) or math.huge
       local qty, cost, best = 0, 0, nil
       for i, r in ipairs(rows) do
-        if r[1] > usual * SNIPE_AT then break end
-        qty, cost = qty + r[2], cost + r[1] * r[2]
-        local nextUp = rows[i + 1] and rows[i + 1][1]
-        if not nextUp and cut_off then nextUp = math.max(r[1], e.m or 0) end
+        if r[1] > usual * SNIPE_AT or qty >= most then break end
+        local take = math.min(r[2], most - qty)
+        qty, cost = qty + take, cost + r[1] * take
+        local nextUp
+        if take < r[2] then nextUp = r[1] -- the rest of this listing stays up
+        else
+          nextUp = rows[i + 1] and rows[i + 1][1]
+          if not nextUp and cut_off then nextUp = math.max(r[1], e.m or 0) end
+        end
         local sellAt = nextUp and math.min(cap, nextUp * 0.99) or cap
         local net = sellAt * cut - deposit
         local profit = net * qty - cost
@@ -161,7 +221,10 @@ local function CheckItem(itemID, rows, e, which, full)
     local after = 0
     for _, r in ipairs(rows) do if nextP and r[1] >= nextP then after = after + 1 end end
     local overpricedNext = usual and seen >= MIN_SEEN and nextP and nextP > usual * 1.3
-    if nextP and after >= 2 and low <= nextP * GAP_AT and not overpricedNext then
+    -- more at the low price than sells in about a day: what you'd leave up
+    -- undercuts your relist, so there is no gap to sell into
+    local most = (e.spd and (e.spdN or 0) >= 1) and math.max(1, math.floor(e.spd * SELL_DAYS)) or math.huge
+    if nextP and qty <= most and after >= 2 and low <= nextP * GAP_AT and not overpricedNext then
       local sellAt = nextP * 0.99
       if usual and seen >= MIN_SEEN then sellAt = math.min(sellAt, usual, e.avg or usual) end
       local net = sellAt * cut - deposit
@@ -172,13 +235,40 @@ local function CheckItem(itemID, rows, e, which, full)
       end
     end
   end
+  -- 5. Cheaper here than it sells for at the other AH. Walks these listings
+  -- cheapest first (live ones when you search, so bought-out ones drop) and
+  -- stops where the next unit no longer pays after the other AH's cut and
+  -- deposit, or at what sells there in about a day. Before this the price
+  -- here was the cheapest seen in the last scan pass, which never went back
+  -- up when that listing was bought (Mooncloth: "40g" with 42g50 the
+  -- cheapest left).
+  local other = (which == "neutral") and "faction" or "neutral"
+  local o = ns.Data.Prices(other)[itemID]
+  if o and o.t and time() - o.t < 24 * 3600 then
+    local sellThere = math.min(o.p or math.huge, o.m or o.p or math.huge, o.avg or o.m or o.p or math.huge)
+    local netThere = sellThere * CUT[other] - (vend or 0) * Dep(other, itemID)
+    local most = (o.spd and (o.spdN or 0) >= 1) and math.max(1, math.floor(o.spd * SELL_DAYS)) or 0
+    local qty, cost, top, steps = 0, 0, 0, {}
+    for _, r in ipairs(rows) do
+      if qty >= most or r[1] * 1.2 > netThere or netThere - r[1] < MIN_PROFIT / 4 then break end
+      local take = math.min(r[2], most - qty)
+      qty, cost, top = qty + take, cost + r[1] * take, r[1]
+      local last = steps[#steps]
+      if last and last[1] == r[1] then last[2] = last[2] + take else steps[#steps + 1] = { r[1], take } end
+    end
+    if qty > 0 and netThere * qty - cost >= MIN_PROFIT then
+      res.cross = { id = itemID, n = NameOf(itemID, e), qty = qty, cost = cost, buy = rows[1][1], upto = top,
+        sell = sellThere, net = netThere, profit = netThere * qty - cost, other = other, steps = steps }
+    end
+  end
   return res
 end
 
-local LISTS = { "vendor", "snipe", "gap", "crazy" }
+local LISTS = { "vendor", "snipe", "gap", "crazy", "cross" }
 local function SortLists(out)
   local sortP = function(a, b) return a.profit > b.profit end
   table.sort(out.vendor, sortP); table.sort(out.snipe, sortP); table.sort(out.gap, sortP)
+  if out.cross then table.sort(out.cross, sortP) end
   table.sort(out.crazy, function(a, b) return a.x > b.x end)
 end
 
@@ -187,7 +277,7 @@ end
 function D.FromScan(scanned, key, neutral, t, src)
   local which = neutral and "neutral" or "faction"
   local prices = ns.Data.Prices(which)
-  local out = { v = DEALS_V, t = t or time(), src = src, which = which, vendor = {}, snipe = {}, gap = {}, crazy = {}, scans = 0 }
+  local out = { v = DEALS_V, t = t or time(), src = src, which = which, vendor = {}, snipe = {}, gap = {}, crazy = {}, cross = {}, scans = 0 }
   local trusted = 0
   for itemID, rows in pairs(scanned) do
     local e = prices[itemID]
@@ -222,6 +312,7 @@ function D.OnLive(seen, complete)
     table.sort(rows, function(a, b) return a[1] < b[1] end)
     local res = CheckItem(id, rows, prices[id], d.which, complete)
     for _, l in ipairs(LISTS) do
+      d[l] = d[l] or {}
       local list, at = d[l], nil
       for i, r in ipairs(list) do if r.id == id then at = i break end end
       local new = res[l]
@@ -412,27 +503,6 @@ local function CraftDeals(which)
   return out
 end
 
--- Cheaper here than what it sells for at the other auction house.
-local function CrossDeals(which)
-  local other = (which == "neutral") and "faction" or "neutral"
-  local here, there = ns.Data.Prices(which), ns.Data.Prices(other)
-  local cut = CUT[other]
-  local out = {}
-  for id, h in pairs(here) do
-    local o = there[id]
-    if o and Fresh(h, 12) and Fresh(o, 24) and (o.seen or 1) >= 1 then
-      local sell = math.min(Market(o), o.avg or Market(o))
-      local net = sell * cut - (Vendor(id) or 0) * Dep(other, id)
-      local profit = net - h.p
-      if profit >= MIN_PROFIT and net >= h.p * 1.2 then
-        out[#out + 1] = { id = id, n = NameOf(id, h), buy = h.p, sell = sell, profit = profit, qty = h.q, other = other }
-      end
-    end
-  end
-  table.sort(out, function(a, b) return a.profit > b.profit end)
-  return out
-end
-
 -------------------------------------------------------------------------------
 -- What the window shows. D.Build() returns:
 --   meta    = { ah = "...", status = "..." }  (fixed header)
@@ -460,12 +530,26 @@ D.Coins = Coins
 
 local SECTIONS = {
   vendor = { text = "Sure profit: buy and sell to a vendor", color = { 0.25, 1, 0.25 }, cols = { "Qty", "Buy", "Vendor", "Profit" } },
+  vtest  = { text = "Vendor price not proven: buy 1 to test", color = { 1, 0.75, 0.3 }, cols = { "Qty", "Buy", "Vendor?", "Each" } },
   snipe  = { text = "Cheap vs the usual price: buy and relist", color = { 0.2, 0.8, 1 }, cols = { "Qty", "Buy", "Relist", "Profit" } },
   gap    = { text = "Price gaps: cheapest far under the rest", color = { 1, 0.82, 0 }, cols = { "Qty", "Buy", "Relist", "Profit" } },
   craft  = { text = "Crafting profit (your recipes, mats bought here)", color = { 0.75, 0.55, 1 }, cols = { "Makes", "Mats", "Sells", "Profit" } },
   cross  = { text = "Cheaper here than at the other AH", color = { 0.3, 1, 0.8 }, cols = { "Listed", "Here", "There", "Each" } },
   crazy  = { text = "Crazy prices right now (sell yours)", color = { 1, 0.5, 0.25 }, cols = { "Have", "Cheapest", "Usual", "Over" } },
 }
+
+-- "3 at 54s, 10 at 60s, ... " (cheapest first, at most 5 price steps)
+local function Ladder(steps)
+  if type(steps) ~= "table" or #steps == 0 then return nil end
+  local t = {}
+  for i = 1, math.min(#steps, 5) do t[#t + 1] = ("%d at %s"):format(steps[i][2], Coins(steps[i][1])) end
+  if #steps > 5 then
+    local more = 0
+    for i = 6, #steps do more = more + steps[i][2] end
+    t[#t + 1] = ("%d more up to %s"):format(more, Coins(steps[#steps][1]))
+  end
+  return table.concat(t, ", ")
+end
 
 function D.Build()
   local entries, meta = {}, {}
@@ -518,13 +602,65 @@ function D.Build()
       note(ORANGE .. "Still learning usual prices: the \"cheap vs usual\" and \"crazy price\" checks need 3+ scans of an item.|r")
     end
 
-    if #d.vendor > 0 then
-      section("vendor")
-      for i = 1, math.min(#d.vendor, MAX_ROWS) do
-        local r = d.vendor[i]
-        deal({ id = r.id, n = r.n, live = r.live, c1 = r.qty, c2 = Coins(r.buy), c3 = Coins(r.sell), c4 = GREEN .. "+" .. Coins(r.profit) .. "|r",
-          detail = r.upto > r.buy and ("Buy every listing up to " .. Coins(r.upto) .. " each, then sell them to any vendor.") or "Buy, then sell to any vendor.",
-          tip = { { "Cheapest", Money(r.buy) }, { "Up to", Money(r.upto) }, { "Vendor pays", Money(r.sell) }, { "Profit", Money(r.profit) } } })
+    -- Sure profit only where the vendor price is proven (a vendor paid you
+    -- that, or the AH's usual price agrees). The rest: test with one first.
+    local prices = ns.Data.Prices(which)
+    local sure, test = {}, {}
+    for _, r in ipairs(d.vendor) do
+      local pay, status = VendorCheck(r.id, prices[r.id])
+      if status == "paid" or status == "game" or status == "market" then
+        -- a vendor paid less than the scan assumed: only what still clears counts
+        if pay and pay < r.sell then
+          if pay > r.buy then sure[#sure + 1] = { r = r, pay = pay, status = status, profit = (pay - r.buy) * 1, partial = true } end
+        else sure[#sure + 1] = { r = r, pay = r.sell, status = status, profit = r.profit } end
+      elseif status == "suspect" or status == "new" then
+        test[#test + 1] = { r = r, pay = pay or r.sell, status = status, e = prices[r.id] }
+      end
+    end
+    table.sort(sure, function(x, y) return x.profit > y.profit end)
+    if #sure > 0 then section("vendor") end
+    for i = 1, math.min(#sure, MAX_ROWS) do
+      local x = sure[i]
+      local r = x.r
+      local proof = x.status == "paid" and (GREEN .. "A vendor paid you " .. Coins(x.pay) .. " for one.|r")
+        or x.status == "game" and (GREY .. "Vendor price " .. Coins(x.pay) .. " from the game's own item data (the Sell Price on its tooltip).|r")
+        or (GREY .. ("Usual AH price %s is above the vendor's %s, so these are one-off cheap listings.|r"):format(
+          Coins(math.min(prices[r.id].prevAvg, prices[r.id].avg or prices[r.id].prevAvg)), Coins(x.pay)))
+      local buy
+      if x.partial then
+        buy = "Vendor pays only " .. Coins(x.pay) .. ": buy only listings under that (rescan for the count)."
+      else
+        local lad = Ladder(r.steps)
+        buy = ("Buy %d (type %d in the quantity box)%s. Costs %s, a vendor pays %s for them: +%s. Stop there: the listings after cost %s (what the vendor pays) or more. Vendors buy any amount."):format(
+          r.qty, r.qty, lad and (": " .. lad) or (r.upto > r.buy and (", every listing up to " .. Coins(r.upto) .. " each") or ""),
+          Coins(r.cost or (r.sell * r.qty - r.profit)), Coins(r.sell * r.qty), Coins(r.profit), Coins(x.pay))
+      end
+      -- the count is only right while those listings are still up
+      local seenAt = math.max(r.live or 0, d.t or 0)
+      local stale = time() - seenAt > 10 * 60
+        and (ORANGE .. ("Listings seen %s: click the deal to check them live before you buy, the count updates.|r"):format(Ago(seenAt))) or nil
+      deal({ id = r.id, n = r.n, live = r.live, c1 = x.partial and "?" or r.qty, c2 = Coins(r.buy), c3 = Coins(x.pay), c4 = GREEN .. "+" .. Coins(x.profit) .. "|r",
+        detail = join(buy, proof, stale),
+        tip = { { "Cheapest", Money(r.buy) }, { "Up to", Money(r.upto) }, { "Vendor pays", Money(x.pay) }, { "Profit", Money(x.profit) } } })
+    end
+    if #test > 0 then
+      section("vtest")
+      table.sort(test, function(x, y) return (x.r.one or 0) > (y.r.one or 0) end)
+      for i = 1, math.min(#test, MAX_ROWS) do
+        local x = test[i]
+        local r, e = x.r, x.e
+        local why
+        if x.status == "suspect" then
+          why = ORANGE .. ("Not sure: it has sold for about %s on this AH for %d scans%s, under the %s vendor price. If vendors really paid that, those listings would be gone. The vendor price in the item data is probably wrong.|r"):format(
+            Coins(math.min(e.prevAvg, e.avg or e.prevAvg)), e.prevSeen or 0,
+            e.spd and (", ~" .. math.floor(e.spd + 0.5) .. " sold a day") or "", Coins(x.pay))
+        else
+          why = ORANGE .. "Not sure: the game hasn't loaded this item yet, so its real vendor price is unknown (hover it once).|r"
+        end
+        local one = r.one or (x.pay - r.buy)
+        deal({ id = r.id, n = r.n, live = r.live, c1 = 1, c2 = Coins(r.buy), c3 = Coins(x.pay), c4 = YELLOW .. "+" .. Coins(math.max(0, one)) .. "?|r",
+          detail = why .. "\nHover the item first: once the game has loaded it, AskAH uses its real Sell Price and this line updates. Or buy 1 only and sell it to a vendor. AskAH records what the vendor really paid: if it's the full price, this moves to Sure profit (with all " .. r.qty .. ").",
+          tip = { { "Cheapest", Money(r.buy) }, { "Item data says vendor pays", Money(x.pay) }, { "If true, all " .. r.qty, Money(r.profit) }, { "Buy now", "1 (test)" } } })
       end
     end
 
@@ -548,8 +684,10 @@ function D.Build()
         elseif not r.known then
           lines[#lines + 1] = ORANGE .. "No price history yet, check it first.|r"
         end
-        local buyTxt = i.qty < r.qty and ("Buy the cheapest %d of %d (about a day of sales here)"):format(i.qty, r.qty)
-          or ("Buy %d"):format(r.qty)
+        local buyTxt = i.qty < r.qty and ("Buy %d (type %d in the quantity box): the cheapest %d of %d, about a day of sales here"):format(i.qty, i.qty, i.qty, r.qty)
+          or ("Buy %d (type %d in the quantity box)"):format(r.qty, r.qty)
+        local each = i.each or r.buy
+        buyTxt = buyTxt .. (", about %s total"):format(Coins(each * i.qty))
         if r.upto and r.upto > r.buy and i.qty >= r.qty then buyTxt = buyTxt .. ", up to " .. Coins(r.upto) .. " each" end
         lines[#lines + 1] = buyTxt .. ", relist at " .. Coins(r.sell) .. " each (just under the next listing)."
         lines[#lines + 1] = GREEN .. ("%s chance each listing sells, sells ~%s/day here|r"):format(Pct(i.chance), i.spd >= 10 and ("%d"):format(i.spd) or ("%.1f"):format(i.spd))
@@ -587,23 +725,30 @@ function D.Build()
     note(GREY .. "Open your profession windows once so AskAH can check crafting profit too.|r")
   end
 
-  local cross = CrossDeals(which)
-  if #cross > 0 then
+  -- Cheaper here than at the other AH (worked out from the listings, see
+  -- CheckItem: live when you search, so bought-out ones drop off)
+  if d and d.v == DEALS_V and d.cross and #d.cross > 0 then
     local otherName = neutral and "faction" or "neutral"
     local ok = {}
-    for _, r in ipairs(cross) do
-      -- per item: buy one here, sell it there
-      local good, info = Sellable(r.id, r.other, r.sell, 1, r.buy)
+    for _, r in ipairs(d.cross) do
+      local good, info = Sellable(r.id, r.other, r.sell, r.qty, r.cost)
       if good then ok[#ok + 1] = { r = r, i = info } else skip(info.why) end
     end
     table.sort(ok, function(x, y) return x.i.profit > y.i.profit end)
     if #ok > 0 then section("cross", ("Cheaper here than at the %s AH"):format(otherName)) end
     for k = 1, math.min(#ok, MAX_ROWS) do
       local r, i = ok[k].r, ok[k].i
-      local most = math.max(1, math.floor(i.spd * SELL_DAYS))
-      deal({ id = r.id, n = r.n, live = r.live, c1 = r.qty or "", c2 = Coins(r.buy), c3 = Coins(r.sell), c4 = GREEN .. "~+" .. Coins(i.profit) .. "|r",
-        detail = ("Profit is per item (expected). %s chance each sells at the %s AH, ~%.1f sell a day there: buy %d at most."):format(Pct(i.chance), otherName, i.spd, most),
-        tip = { { "Price here", Money(r.buy) }, { "Sells there", Money(r.sell) }, { "Chance to sell", Pct(i.chance) }, { "Profit each (expected)", Money(i.profit) } } })
+      local n = math.min(i.qty, r.qty)
+      local lad = Ladder(r.steps)
+      local seenAt = math.max(r.live or 0, d.t or 0)
+      local stale = time() - seenAt > 10 * 60
+        and (ORANGE .. ("Listings seen %s: click the deal to check them live before you buy, the count updates.|r"):format(Ago(seenAt))) or nil
+      deal({ id = r.id, n = r.n, live = r.live, c1 = n, c2 = Coins(r.buy), c3 = Coins(r.sell), c4 = GREEN .. "~+" .. Coins(i.profit) .. "|r",
+        detail = join(("Buy %d (type %d in the quantity box)%s, about %s total. Sell at the %s AH at %s each: %s after its %s cut and deposit."):format(
+            n, n, lad and (": " .. lad) or "", Coins(r.cost / r.qty * n), otherName, Coins(r.sell), Coins(r.net), r.other == "neutral" and "15%" or "5%"),
+          GREEN .. ("%s chance each sells there, ~%.1f sell a day there (you buy only about a day's worth).|r"):format(Pct(i.chance), i.spd), stale),
+        tip = { { "Price here", Money(r.buy) }, { "Up to", Money(r.upto) }, { "Sells there", Money(r.sell) }, { "Chance to sell", Pct(i.chance) },
+          { "Buy", tostring(n) }, { "Profit (expected)", Money(i.profit) } } })
     end
   end
 

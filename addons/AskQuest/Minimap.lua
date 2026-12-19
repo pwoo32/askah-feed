@@ -97,6 +97,7 @@ local function Create()
   border:SetPoint("TOPLEFT")
 
   button:SetScript("OnClick", function(_, which)
+    if which == "LeftButton" and IsControlKeyDown() and ns.GuideMenu then ns.GuideMenu(button) return end
     if which == "MiddleButton" or (which == "LeftButton" and IsShiftKeyDown()) then
       if ns.ToggleCoordsBox then ns.ToggleCoordsBox() end
     elseif which == "RightButton" then ns.ShowInWindow("best quest here")
@@ -115,6 +116,7 @@ local function Create()
     GameTooltip:AddLine("AskQuest", 0.2, 0.8, 1)
     GameTooltip:AddLine("Left-click: open the quest chart", 1, 1, 1)
     GameTooltip:AddLine("Right-click: best quests here", 1, 1, 1)
+    GameTooltip:AddLine("Ctrl-click: guides (Hyjal, Horn of Ve'han, Road to 60, AV, BiS)", 1, 1, 1)
     GameTooltip:AddLine("Shift-click or middle-click: go to coordinates", 1, 1, 1)
     GameTooltip:AddLine("Drag: move this button", 0.6, 0.6, 0.6)
     GameTooltip:AddLine("Hide it in Esc > Options > AddOns > AskQuest", 0.6, 0.6, 0.6)

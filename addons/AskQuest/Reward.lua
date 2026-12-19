@@ -76,7 +76,7 @@ local W = {
   -- a bit more for harder-hitting world mobs: 0.3; Weights sets it).
   ARMS = { STR = 1.0, AP = 0.45, AGI = 0.83, CRIT = 1.07, HIT = 2.09, EXP = 1.5, HASTE = 0.6,
            STA = 0.3, ARMOR = 0.01, SPI = 0.05, DODGE = 0.03, PARRY = 0.03, RES = 0.01,
-           DPS = 6.4, PDPS = 4.0, WDPS = 5.0 },
+           DPS = 7.0, PDPS = 4.0, WDPS = 5.0 },  -- DPS 6.4 -> 7.0: Dec 15 2026 hotfix, Mortal Strike 150% weapon damage (was 100%) (Blizzard hotfix post 24315281)
   FURY = { STR = 1.0, AGI = 0.8, STA = 0.3, AP = 0.5, CRIT = 1.0, HIT = 1.2, ARMOR = 0.01, SPI = 0.1, DPS = 7.0 },
   ROGUE = { AGI = 1.0, STR = 0.5, STA = 0.3, AP = 0.5, CRIT = 1.0, HIT = 1.2, ARMOR = 0.01, DPS = 7.0 },
   HUNTER = { AGI = 1.0, INT = 0.3, STA = 0.3, AP = 0.4, RAP = 0.4, CRIT = 1.0, HIT = 1.2, ARMOR = 0.01, DPS = 1.0, RDPS = 7.0 },
@@ -599,24 +599,47 @@ end
 
 function ns.Learn(id, choices, fixed)
   if not id or id == 0 then return end
+  AskQuestDB.liveQuestData = AskQuestDB.liveQuestData or {}
+  local d = AskQuestDB.liveQuestData[id] or {}
+  d.choices, d.fixed = choices or {}, fixed or {}
+  d.hasItems = (#d.choices > 0 or #d.fixed > 0) or d.hasItems or false
+  AskQuestDB.liveQuestData[id] = d
   AskQuestDB.rewards = AskQuestDB.rewards or {}
-  if #choices > 0 or #fixed > 0 then AskQuestDB.rewards[id] = { choices, fixed } end
+  if #d.choices > 0 or #d.fixed > 0 then
+    AskQuestDB.rewards[id] = { d.choices, d.fixed }
+    if AskQuestDB.noItems then AskQuestDB.noItems[id] = nil end
+  end
+end
+
+-- Save values actually shown by the game so later map hovers use the same
+-- reward data as the quest-giver panel. XP is level-scaled, so only reuse it
+-- at the character level where it was observed.
+function ns.LearnLiveQuest(id, choices, fixed, xp, gold)
+  if not id or id == 0 then return end
+  ns.Learn(id, choices, fixed)
+  local d = AskQuestDB.liveQuestData[id]
+  if type(xp) == "number" and xp >= 0 then
+    d.xp, d.xpLevel = xp, UnitLevel("player") or 1
+  end
+  if type(gold) == "number" and gold >= 0 then d.gold = gold end
 end
 
 local function Rewards(id)
-  -- Blizzard API data first, then what the game showed you (quest log or
-  -- quest window), then cMaNGOS. A source that lists no items doesn't win
-  -- over one that does (the API leaves some quests' items out).
-  local api = ns.blizzRewards and ns.blizzRewards[id]
+  -- What the live game showed is authoritative. Blizzard API data fills gaps
+  -- until then; cMaNGOS remains the final fallback.
+  local live = AskQuestDB.liveQuestData and AskQuestDB.liveQuestData[id]
+  if live and live.hasItems then return live.choices or {}, live.fixed or {}, true end
+  if AskQuestDB.noItems and AskQuestDB.noItems[id] then return {}, {}, true end
   local learned = AskQuestDB.rewards and AskQuestDB.rewards[id]
+  local api = ns.blizzRewards and ns.blizzRewards[id]
   local db = ns.rewards[id]
-  for _, r in ipairs({ api or false, learned or false, db or false }) do
+  for _, r in ipairs({ learned or false, api or false, db or false }) do
     if r and (#(r[1] or {}) > 0 or #(r[2] or {}) > 0) then return r[1] or {}, r[2] or {}, true end
   end
   -- the game itself said "no items" (or the bundled data has the quest);
   -- Blizzard's API listing none isn't trusted alone: it leaves out the items
   -- of many quests (most of the Riverglades ones, for example)
-  if (AskQuestDB.noItems and AskQuestDB.noItems[id]) or db then return {}, {}, true end
+  if db then return {}, {}, true end
   return {}, {}, false, api and "api-empty" or nil
 end
 ns.QuestRewards = Rewards
@@ -722,14 +745,25 @@ end
 -- open quest window ({ choices, fixed, money, xp, title, level }) or nil.
 function ns.Assess(id, live)
   local q = ns.quests[id]
+  -- Prefer Questie's current corrected tag over the bundled quest-type field.
+  -- Forever.lua contains explicit hotfix overrides and remains authoritative.
+  local forever = ns.ForeverNote and ns.ForeverNote(id)
+  if q and not (forever and forever.kind) and ns.QuestieKind then
+    local currentKind = ns.QuestieKind(id)
+    if currentKind then q[F.KIND] = currentKind end
+  end
   local a = { id = id, q = q }
   local level = UnitLevel("player") or 1
   a.level = level
   a.name = q and q[F.NAME] or (live and live.title) or ("Quest " .. id)
   a.qLevel = q and q[F.LVL] or (live and live.level) or level
   a.baseXP = (q and q[F.XP]) or (live and live.xp) or 0
-  a.xp = (live and live.xp and live.xp > 0) and live.xp or ns.EffectiveXP(a.baseXP, a.qLevel)
-  a.gold = (live and live.money) or (q and ns.Gold(id, q)) or -1
+  local observed = AskQuestDB.liveQuestData and AskQuestDB.liveQuestData[id]
+  local observedXP = observed and observed.xpLevel == level and observed.xp
+  a.xp = (live and type(live.xp) == "number") and live.xp
+    or (observedXP ~= nil and observedXP)
+    or ns.EffectiveXP(a.baseXP, a.qLevel)
+  a.gold = (live and live.money ~= nil) and live.money or (q and ns.Gold(id, q)) or -1
   local need = UnitXPMax and UnitXPMax("player") or 0
   a.pct = (need and need > 0) and (a.xp / need * 100) or 0
 
@@ -765,6 +799,9 @@ function ns.Assess(id, live)
   -- Effort
   local effort, why = 1.0, {}
   local kind = q and q[F.KIND] or 0
+  if not (forever and forever.kind) and ns.QuestieKind then
+    kind = ns.QuestieKind(id) or kind
+  end
   if kind == 1 then effort = effort * 1.5; why[#why + 1] = "elite (bring a friend)" end
   if kind == 2 then effort = effort * 2.5; why[#why + 1] = "dungeon (needs a group)" end
   if q and q[F.TRAVEL] == 1 then effort = effort * 1.25; why[#why + 1] = "turn-in is in another zone" end
@@ -784,7 +821,7 @@ function ns.Assess(id, live)
   a.score = (a.pct + goldPts + upgradePts) / effort * guideBonus
   a.onGuide = guideBonus > 1
   -- WoW: Forever hotfixes and rewards that aren't items (riding skill, ...): Forever.lua
-  local fn = ns.ForeverNote and ns.ForeverNote(id)
+  local fn = forever
   if fn then
     a.note = fn.note
     if fn.special then a.special = fn.special; a.score = a.score + (fn.bonus or 0) end

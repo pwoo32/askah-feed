@@ -54,14 +54,17 @@ local HELP = {
     { "deposits on|off", "deposit on each of your auctions in the AH Auctions tab, and the total" },
     { "accuracy", "how well the sell chances have matched what really sold" },
     { "losses [days]", "AH cut and lost deposits, per AH and per item that didn't sell" },
+    { "flips [days]", "what each item you bought at the AH made or lost so far" },
     { "scan", "scan the whole AH (stand at the AH)" },
   } },
   { "Gear and crafting", {
     { "upgrades", "gear for sale that's an upgrade for you" },
     { "craft <profession>", "most profitable recipes to craft" },
     { "spec <spec>", "which spec gear advice uses (auto, prot, arms, fury, ...)" },
+    { "fury-pvp on|off", "score your Fury talent set with the common dual-wield 17/34/0 PvP profile" },
     { "focus threat|balanced|survival", "Prot gear advice: favor damage/threat, both, or staying alive" },
-    { "offspec auto|arms|prot|fury|off", "dual spec: which other spec gear tooltips also check (auto = your second talent spec)" },
+    { "mode pvp|pve|auto", "Arms/Fury gear advice for PvP or PvE (sim weights); auto = PvP in battlegrounds" },
+    { "offspec auto|arms|prot|fury|fury-pvp|off", "dual spec: which other spec gear tooltips also check (auto = your second talent spec)" },
     { "gear", "save your worn and bagged gear with AskAH's scores, to check its picks" },
     { "pawn [auto|off|<scale>]", "score gear with your Ask Mr. Robot scale in Pawn (auto), or not" },
   } },
@@ -70,6 +73,7 @@ local HELP = {
     { "add Question? = Answer", "save your own entry (mine, remove <n>)" },
     { "stats, bags", "your character stats or bags" },
     { "plan <profession>|clear", "a profession you mean to take; it leads the free-slot tips" },
+    { "route [profession]", "full profession guide: every step, trainers, shopping list; buy from it at the AH (also: shop)" },
   } },
   { "Data", {
     { "feed", "hourly Blizzard AH data status (feed group 1-5)" },
@@ -164,13 +168,43 @@ SlashCmdList.ASKAH = function(msg)
     end
   elseif cmd == "spec" then
     local v = rest:upper()
-    local ok = { AUTO = 1, PROT = 1, ARMS = 1, FURY = 1, ROGUE = 1, HUNTER = 1, CASTER = 1, HEALER = 1, HYBRID = 1 }
+    local ok = { AUTO = "auto", PROT = "PROT", ARMS = "ARMS", FURY = "FURY", FURY_PVP = "FURY_PVP",
+      ["FURY-PVP"] = "FURY_PVP", FURYPVP = "FURY_PVP", ROGUE = "ROGUE", HUNTER = "HUNTER",
+      CASTER = "CASTER", HEALER = "HEALER", HYBRID = "HYBRID" }
     if ok[v] then
-      AskAHDB.spec = (v == "AUTO") and "auto" or v
+      if ok[v] == "FURY_PVP" then
+        AskAHDB.spec, AskAHDB.furyPvP = "auto", true
+      else
+        AskAHDB.spec = ok[v]
+      end
       Print("gear advice now uses: " .. (ns.Tooltip.SPEC_NAMES[ns.Tooltip.Spec()] or v) .. (v == "AUTO" and " (auto)" or ""))
     else
       Print("current spec for gear advice: " .. (ns.Tooltip.SPEC_NAMES[ns.Tooltip.Spec()] or "?"))
-      print("   /askah spec auto|prot|arms|fury|rogue|hunter|caster|healer|hybrid")
+      -- what the talents say, so a wrong spec can be traced (0.19.16)
+      local E = ns.Effects
+      if E and E.GroupPoints then
+        local okA, act = pcall(E.ActiveGroup)
+        local okN, n = pcall(E.NumGroups)
+        for g = 1, math.max(1, (okN and n) or 1) do
+          local okP, pts = pcall(E.GroupPoints, g)
+          print(("   talents %d%s: %s"):format(g, (okA and act == g) and " (active)" or "", (okP and pts) or "can't read"))
+        end
+        local okO, off = pcall(E.OffSpec, ns.Tooltip.Spec())
+        print("   other spec line: " .. ((okO and off) and (ns.Tooltip.SPEC_NAMES[off] or off) or "none")
+          .. "; saved setting: " .. tostring(AskAHDB.spec or "auto") .. ", fury-pvp " .. tostring(AskAHDB.furyPvP))
+      end
+      print("   /askah spec auto|prot|arms|fury|rogue|hunter|caster|healer|hybrid; use /askah fury-pvp on for the Fury PvP profile")
+    end
+  elseif cmd == "fury-pvp" then
+    local v = rest:lower()
+    if v == "on" or v == "off" then
+      AskAHDB.furyPvP = (v == "on")
+      -- This is a Fury-profile preference, not a primary-spec lock. Ensure
+      -- actual talent detection keeps Protection primary when Prot is active.
+      AskAHDB.spec = "auto"
+      Print("Fury PvP profile " .. v .. "; active talent detection stays enabled (Prot remains Prot, Fury uses 17/34/0 scoring).")
+    else
+      Print("Fury PvP profile: " .. ((AskAHDB.furyPvP or AskAHDB.spec == "FURY_PVP") and "on" or "off") .. ".  /askah fury-pvp on|off")
     end
   elseif cmd == "gear" then
     local e, b = ns.Tooltip.Snapshot()
@@ -193,6 +227,17 @@ SlashCmdList.ASKAH = function(msg)
         if #names > 0 then print("   Pawn scales: " .. table.concat(names, ", ")) end
       end
     end
+  elseif cmd == "mode" then
+    local v = rest:lower()
+    if v == "pvp" or v == "pve" or v == "auto" then
+      AskAHDB.gearMode = (v ~= "auto") and v or nil
+      Print("gear advice mode: " .. v .. (v == "auto" and " (PvP in battlegrounds and arenas, PvE elsewhere)" or "") .. ". Arms and Fury use WoWSims Forever weights.")
+    else
+      local SS = ns.SimScore
+      Print("gear advice mode: " .. (AskAHDB.gearMode or "auto") .. (SS and (" (now " .. SS.Mode() .. ")") or "") .. ".  /askah mode pvp|pve|auto")
+      local m = SS and SS.Meta()
+      if m then print("   weights: " .. m.source) end
+    end
   elseif cmd == "focus" then
     local v = rest:lower()
     if v == "threat" or v == "survival" or v == "balanced" then
@@ -203,7 +248,7 @@ SlashCmdList.ASKAH = function(msg)
     end
   elseif cmd == "offspec" then
     local v = rest:lower()
-    local map = { arms = "ARMS", prot = "PROT", protection = "PROT", fury = "FURY", off = "off", auto = "auto" }
+    local map = { arms = "ARMS", prot = "PROT", protection = "PROT", fury = "FURY", ["fury-pvp"] = "FURY_PVP", off = "off", auto = "auto" }
     local E = ns.Effects
     if map[v] then
       AskAHDB.offspec = (v ~= "auto") and map[v] or nil
@@ -213,7 +258,7 @@ SlashCmdList.ASKAH = function(msg)
       local main = ns.Tooltip and ns.Tooltip.Spec()
       local off = E and E.OffSpec(main)
       local names = ns.Tooltip and ns.Tooltip.SPEC_NAMES or {}
-      Print(("spec now: %s, other spec: %s%s.  /askah offspec auto|arms|prot|fury|off"):format(names[main] or tostring(main),
+      Print(("spec now: %s, other spec: %s%s.  /askah offspec auto|arms|prot|fury|fury-pvp|off"):format(names[main] or tostring(main),
         off and (names[off] or off) or "none", (off and E.SpecGear(off)) and " (its gear is saved)" or (off and " (no saved gear yet: switch to it once)" or "")))
     end
   elseif cmd == "ahtype" then
@@ -276,6 +321,8 @@ SlashCmdList.ASKAH = function(msg)
     else ns.Sales.Toggle() end
   elseif cmd == "deposits" or cmd == "deposit" then
     if ns.Deposits then ns.Deposits.Command(rest) end
+  elseif cmd == "flips" or cmd == "flip" or cmd == "buys" then
+    if ns.Flips then ns.Flips.Report(tonumber(rest)) end
   elseif cmd == "losses" or cmd == "loss" then
     if ns.Sell and ns.Sell.Losses then ns.Sell.Losses(tonumber(rest)) end
   elseif cmd == "accuracy" then
@@ -301,6 +348,8 @@ SlashCmdList.ASKAH = function(msg)
     for _, l in ipairs(ns.Prof and ns.Prof.GuideReport and ns.Prof.GuideReport(id) or { "profession code didn't load." }) do Print(l) end
   elseif cmd == "plan" then
     Print(ns.ProfTips and ns.ProfTips.Plan(rest) or "profession tips didn't load.")
+  elseif cmd == "route" or cmd == "shop" or cmd == "shopping" then
+    if ns.Shop then ns.Shop.Show(rest) else Print("the full guide didn't load (restart the game after updating).") end
   elseif cmd == "tab" then
     ns.ShowWindow(nil, rest:lower())
   else
@@ -323,6 +372,9 @@ f:SetScript("OnEvent", function(_, event, arg1)
   if event == "ADDON_LOADED" and arg1 == addonName then
     AskAHDB = AskAHDB or {}
     AskAHDB.custom = AskAHDB.custom or {}
+    -- The owner asked for the common dual-wield Fury PvP comparison alongside
+    -- Protection. Default it on for existing saves; /askah fury-pvp off persists false.
+    if AskAHDB.furyPvP == nil then AskAHDB.furyPvP = true end
     if AskAHDB.openWithAH == nil then AskAHDB.openWithAH = false end
     -- Say hello once per version, not on every login.
     local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
