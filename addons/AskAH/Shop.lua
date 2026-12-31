@@ -170,9 +170,11 @@ end
 
 -- AskQuest guides open in AskQuest's own windows (they tick themselves).
 local AQ = {
-  { key = "60", label = "Road to 60", what = "Step-by-step 56-60: Mount Hyjal, every dungeon quest, Onyxia/UBRS/Scholomance keys, Tier 0.5, raids. Ticks itself from your quest log." },
-  { key = "bis", label = "Prot BiS (where to get it)", what = "Every pre-raid BiS piece step by step: boss and dungeon wing, drop chance, quest giver and coordinates, vendor and price, recipe and mats, and which pieces are BoE so you can buy them on the AH. Ticks what you own. Needs AskQuest 0.9.11." },
-  { key = "av", label = "Alterac Valley", what = "Fastest Stormpike rep plan: route, your job in the match, rewards, time to Exalted, and the match tracker." },
+  { key = "60", label = "Road to 60", what = "Step-by-step 56-60: Mount Hyjal, every dungeon quest, Onyxia/UBRS/Scholomance keys, Tier 0.5, raids. Ticks itself from your quest log.", class = "WARRIOR" },
+  { key = "warlock", label = "Warlock 1-60", what = "Step by step from level 1 to 60 for an Alliance gnome warlock: demon quests, wands, talents in order, trainer spells, how to fight, zones and dungeons. Ticks itself. Needs AskQuest 0.10.0.", class = "WARLOCK" },
+  { key = "bis", label = "Prot BiS (where to get it)", what = "Every pre-raid BiS piece step by step: boss and dungeon wing, drop chance, quest giver and coordinates, vendor and price, recipe and mats, and which pieces are BoE so you can buy them on the AH. Ticks what you own. Needs AskQuest 0.9.11.", class = "WARRIOR" },
+  { key = "bis", label = "Warlock level 60 gear", what = "The best Affliction, Destruction and Demonology sets before and in raids, slot by slot: boss, crafter, vendor or reputation, how many DPS each option is behind the best, and which greens to look for on the auction house. Ticks what you own. Needs AskQuest 0.12.0.", class = "WARLOCK" },
+  { key = "av", label = "Alterac Valley", what = "Fastest Stormpike rep plan: route, your job in the match, rewards, time to Exalted, and the match tracker.", class = "WARRIOR" },
 }
 
 -- Everything the picker lists: { key, label, kind, group, data }
@@ -188,8 +190,11 @@ function S.Guides()
     list[#list + 1] = { key = "topic:" .. topic, label = topic, kind = "topic", group = "Guides", data = by[topic] }
   end
   if SlashCmdList and SlashCmdList.ASKQUEST then
+    local _, class = UnitClass("player")
     for _, a in ipairs(AQ) do
-      list[#list + 1] = { key = "aq:" .. a.key, label = a.label, kind = "aq", group = "AskQuest", data = a }
+      if a.class == class then
+        list[#list + 1] = { key = "aq:" .. a.key, label = a.label, kind = "aq", group = "AskQuest", data = a }
+      end
     end
   end
   return list

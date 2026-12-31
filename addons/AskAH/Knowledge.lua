@@ -25,7 +25,7 @@ end
 
 local function Class()
   local _, c = UnitClass("player")
-  return c or "WARRIOR"
+  return c or "UNKNOWN"
 end
 
 ---------------------------------------------------------------------------
@@ -172,18 +172,31 @@ Shadow: Mind Blast on cooldown, SW:P, Devouring Plague (20+), Mind Flay.]=],
       { 26, "High Sorcerer Andromath, Ur's Treatise on Shadow Magic, Astral Knot Garment" },
     },
   },
+  -- Rewritten Dec 31 2026 from the project's warlock research (Warcraft Tavern, Wowhead,
+  -- ConquestCapped, Method, Mobalytics, Blizzard hotfix posts, QuestieDB). Talent order is
+  -- ConquestCapped's; Wrack needs 30 Affliction points, so 40 is the earliest.
   WARLOCK = {
     url = WT .. "warlock-leveling/",
-    spec = [=[Affliction, no respec needed. Destruction is for dungeons.]=],
+    spec = [=[Affliction the whole way, no respec. At 60 the same spec raids and does battlegrounds (35/11/5). A Soul Link build (21/30/0) is the second spec for duels and world PvP.]=],
     talents = {
-      { 10, 30, "10-17 Improved Corruption 5/5, Suppression 3/5; 18-24 Unholy Power 5/5, Demonic Energies 2/2; 25-30 Improved Drains 3/3, Amplify Curse, Improved Bane of Agony 2/2." },
-      { 31, 60, "31-40 Suppression, Pandemic 3/3, Improved Life Tap 1/2, Siphon Life (37), Soul Siphon 3/3; 41-47 Improved Life Tap 2/2, Shadow Mastery 5/5, Wrack (47); 48-60 Malevolence, Fel Concentration, Nightfall, Improved Shadow Bolt." },
+      { 10, 30, "10-14 Improved Corruption 5/5, 15-18 Suppression 4/5, 19-20 Improved Life Tap 2/2, 21-22 Improved Bane of Agony 2/2, 23-25 Improved Drains 3/3, 26-28 Fel Concentration 3/3, 29 Amplify Curse, 30 Siphon Life." },
+      { 31, 60, "31-33 Soul Siphon 3/3, 34 Nightfall 1/2, 35-39 Shadow Mastery 5/5, 40 Wrack, 41-45 Demonic Embrace 5/5, 46-48 Fel Vitality 3/3, 49-50 Demonic Aegis 2/2, 51 Demonic Sacrifice, 52 Nightfall 2/2, 53-55 Pandemic 3/3, 56-60 Malevolence 5/5." },
     },
-    rotation = [=[Bane of Agony to pull, Corruption, Immolate, Siphon Life (37+), Curse of the Elements (40+). Wand before 30, Drain Life after. Life Tap when health is above mana. Fear the second mob.]=],
-    tips = [=[Voidwalker tanks, Sayaad for damage from 20. Make a Healthstone early. Dual spec at 40.]=],
+    rotation = [=[1-9: Immolate, Corruption (4), Bane of Agony (8), then wand.
+10-29: demon in first, Corruption, Bane of Agony, wand. Immolate only on tough mobs.
+30-39: Corruption, Bane of Agony, Siphon Life on long fights, Drain Life.
+40+: same three, then Wrack when health and mana are high, else Drain Life.
+Two mobs: damage spells and Fear on the first, demon and wand on the second. Life Tap while walking.]=],
+    tips = [=[Gear: Spell Power or Shadow damage, wand damage until 30, Intellect, Spirit, Stamina. Voidwalker 10-19, Succubus or Incubus from 20. Drain Life beats the wand from 30. Step by step: /aq warlock]=],
     quests = {
-      { 10, "Voidwalker" }, { 20, "Succubus/Incubus, The Orb of Soran'ruk" },
-      { 30, "Felhunter" }, { 40, "Felsteed" }, { 60, "Dreadsteed" },
+      { 1, "Beginnings (Imp): Alamar Grimm, Anvilmar" },
+      { 10, "The Slaughtered Lamb (Voidwalker): Lago Blackwrench, Ironforge 47.6, 9.3" },
+      { 20, "Devourer of Souls (Succubus or Incubus): Gakin the Darkbinder, Stormwind 39.2, 85.2" },
+      { 25, "The Orb of Soran'ruk (staff): Doan Karhan, Barrens 49.3, 57.2" },
+      { 30, "Seeking Strahad (Felhunter): Gakin the Darkbinder" },
+      { 35, "Knowledge of the Orb of Orahil (staff): Briarthorn, Ironforge 50.4, 5.7" },
+      { 40, "Summon Felsteed (free mount): Briarthorn, or Demisette Cloyce in Stormwind" },
+      { 50, "An Imp's Request (staff): Demisette Cloyce, Stormwind 39.2, 85.0" },
     },
   },
   DRUID = {

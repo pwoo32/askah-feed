@@ -122,6 +122,12 @@ local FOCUS = {
 local HP_PER_STA = 15 -- WoW: Forever hotfix Dec 1 2026 (was 10)
 local wcache, wkey = {}, {} -- per spec (dual spec scores both)
 local function Weights(spec)
+  local E = ns.Effects
+  if E and E.WARLOCK_NAMES and E.WARLOCK_NAMES[spec] then
+    local SS = ns.SimScore
+    local ok, mode = pcall(function() return SS and SS.Mode() end)
+    return E.WarlockWeights(spec, ok and mode == "pvp")
+  end
   local base = W[spec]
   local level = UnitLevel("player") or 1
   -- WoWSims Forever weights (SimScore.lua) for Arms and Fury from level 50:
@@ -230,9 +236,9 @@ local KEYS = {
 local LABEL = { STR = "Str", AGI = "Agi", STA = "Sta", INT = "Int", SPI = "Spi", ARMOR = "Armor",
   BLOCKVALUE = "Block value", BLOCK = "Block", DODGE = "Dodge", PARRY = "Parry", DEFENSE = "Defense",
   AP = "AP", RAP = "Ranged AP", HIT = "Hit", CRIT = "Crit", SP = "Spell power", HEAL = "Healing",
-  MP5 = "MP5", EXP = "Expertise", DPS = "DPS",
+  MP5 = "MP5", EXP = "Expertise", DPS = "DPS", SHADOW = "Shadow damage", FIRE = "Fire damage", PIERCE = "Spell pierce",
   PDPS = "proc DPS", WDPS = "extra swing DPS", HPS = "heal/sec", MIT = "% less damage taken", THREAT = "% threat", RES = "resistance", HASTE = "Haste" }
-local SHOW_ORDER = { "DPS", "STR", "AGI", "STA", "INT", "SPI", "AP", "ARMOR", "BLOCKVALUE", "BLOCK",
+local SHOW_ORDER = { "SHADOW", "FIRE", "PIERCE", "DPS", "STR", "AGI", "STA", "INT", "SPI", "AP", "ARMOR", "BLOCKVALUE", "BLOCK",
   "DODGE", "PARRY", "HIT", "CRIT", "SP", "HEAL", "DEFENSE", "EXP", "PDPS", "WDPS", "HPS", "MIT", "THREAT", "HASTE" }
 
 -------------------------------------------------------------------------------
@@ -266,7 +272,7 @@ function T.Spec()
   -- Older builds stored FURY_PVP as a primary spec override. Keep that setting
   -- useful, but resolve the active talent set first so Prot stays Prot.
   if forced == "FURY_PVP" then furyPvP = true
-  elseif forced and forced ~= "auto" and W[forced] then return forced end
+  elseif forced and forced ~= "auto" and ns.Effects and ns.Effects.SpecOK(forced) then return forced end
   local _, class = UnitClass("player")
   if class == "WARRIOR" then
     -- your talents first (dual spec: whichever spec is active), then gear
@@ -280,13 +286,16 @@ function T.Spec()
     return furyPvP and "FURY_PVP" or "FURY"
   elseif class == "ROGUE" then return "ROGUE"
   elseif class == "HUNTER" then return "HUNTER"
-  elseif class == "MAGE" or class == "WARLOCK" then return "CASTER"
+  elseif class == "WARLOCK" then
+    return (ns.Effects and ns.Effects.ActiveSpec()) or "AFFLICTION" -- Affliction until talents say otherwise
+  elseif class == "MAGE" then return "CASTER"
   elseif class == "PRIEST" then return "HEALER"
   else return "HYBRID" end -- Paladin, Shaman, Druid: change with /askah spec
 end
 
 local SPEC_NAMES = { PROT = "Prot", ARMS = "Arms", FURY = "Fury", FURY_PVP = "Fury PvP 17/34/0", ROGUE = "Rogue", HUNTER = "Hunter",
-  CASTER = "Caster", HEALER = "Healer", HYBRID = "Hybrid" }
+  CASTER = "Caster", HEALER = "Healer", HYBRID = "Hybrid",
+  AFFLICTION = "Affliction", DEMONOLOGY = "Demonology", DESTRUCTION = "Destruction" }
 T.SPEC_NAMES = SPEC_NAMES
 
 -------------------------------------------------------------------------------
@@ -304,6 +313,7 @@ local function RawStats(link)
     local key = KEYS[k]
     if key then s[key] = (s[key] or 0) + v end
   end
+  if ns.Effects then ns.Effects.RawSpell(raw, s) end
   -- Not loaded by the game yet: use Blizzard's API data (BlizzData.lua).
   if not next(s) and ns.Blizz then
     local id = link and tonumber(link:match("item:(%d+)"))
@@ -323,6 +333,7 @@ local function GameStats(link)
     local key = KEYS[k]
     if key then s[key] = (s[key] or 0) + v end
   end
+  if ns.Effects then ns.Effects.RawSpell(raw, s) end
   return s
 end
 local function GetStats(link)
@@ -342,6 +353,7 @@ local function GetStats(link)
     ns.Effects.scoringSpec = okS and spec or nil
     pcall(ns.Effects.Add, copy, link, (copy.DPS or 0) > 0)
     ns.Effects.scoringSpec = nil
+    ns.Effects.ClassStats(copy, link)
   end
   return copy
 end
@@ -453,7 +465,7 @@ local function DeltaText(new, old)
   local parts = {}
   for _, k in ipairs(SHOW_ORDER) do
     local d = (new[k] or 0) - (old[k] or 0)
-    if math.abs(d) >= 0.05 then
+    if math.abs(d) >= 0.05 and not (ns.Effects and ns.Effects.HideStat(k)) then
       local txt = (k == "DPS" or k == "PDPS" or k == "WDPS" or k == "HPS" or k == "MIT") and ("%+.1f"):format(d) or ("%+d"):format(d > 0 and math.floor(d + 0.5) or -math.floor(-d + 0.5))
       parts[#parts + 1] = (d > 0 and GREEN or RED) .. txt .. " " .. LABEL[k] .. "|r"
     end
@@ -497,13 +509,25 @@ local function IsPvPMode(spec)
   local ok, m = pcall(function() return SS and SS.Mode() end)
   return ok and m == "pvp"
 end
+-- Specs that keep the PvP trinket even outside battlegrounds (0.20.3). Arms is
+-- the owner's PvP spec, so the Insignia stays in one trinket slot in auto mode
+-- too; before this, auto mode scored it as PvE everywhere but in a BG, where
+-- its Use (break stuns, fears, roots) is worth nothing and every stat trinket
+-- "beat" it. /askah mode pve turns this off; Prot still scores it on stats.
+local function KeepsPvPTrinket(spec)
+  if IsPvPMode(spec) then return true end
+  local db = AskAHDB or {}
+  if db.gearMode == "pve" then return false end
+  return spec == "ARMS" and db.armsPvPTrinket ~= false
+end
+T.KeepsPvPTrinket = KeepsPvPTrinket
 
 local function PairAdvice(link, equipLoc, slots, spec, newStats)
   local specName = SPEC_NAMES[spec] or spec
   local kind = equipLoc == "INVTYPE_TRINKET" and "trinket" or "ring"
   for _, s in ipairs(slots) do
     if not Worn(s) then
-      if kind == "trinket" and IsPvPMode(spec) and not IsPvPTrinket(link) then
+      if kind == "trinket" and KeepsPvPTrinket(spec) and not IsPvPTrinket(link) then
         local other = (s == slots[1]) and slots[2] or slots[1]
         if not IsPvPTrinket(Worn(other)) then
           return { GREEN .. ("Upgrade: your %s slot is empty. Wear it!|r"):format(PAIR_NAMES[s]),
@@ -518,7 +542,7 @@ local function PairAdvice(link, equipLoc, slots, spec, newStats)
     local keep
     for _, s in ipairs(slots) do if IsPvPTrinket(Worn(s)) then keep = s end end
     local newPvP = IsPvPTrinket(link)
-    if IsPvPMode(spec) then
+    if KeepsPvPTrinket(spec) then
       if newPvP and not keep then
         local a, b = EquippedScore(slots[1], spec), EquippedScore(slots[2], spec)
         local weak = (a <= b) and slots[1] or slots[2]
@@ -527,7 +551,7 @@ local function PairAdvice(link, equipLoc, slots, spec, newStats)
         slots = { keep } -- a better (or worse) Insignia: compare with the one you wear
       elseif keep then
         local other = (keep == slots[1]) and slots[2] or slots[1]
-        keepNote = GREY .. ("   Keeps your %s (PvP trinket); compared with %s only.|r"):format(ItemName(Worn(keep)), ItemName(Worn(other)))
+        keepNote = GREY .. ("   Keeps your %s (PvP trinket, breaks stuns and fears); compared with %s only.|r"):format(ItemName(Worn(keep)), ItemName(Worn(other)))
         slots = { other }
       end
     elseif keep and not newPvP then
@@ -605,10 +629,12 @@ end
 
 -- Keep curated target-list status separate from the heuristic score verdict.
 -- A sourced target may still lose to this character's current gear.
-local function BiSAnnotation(itemID, spec, scoreUpgrade)
+local function BiSAnnotation(itemID, spec, scoreUpgrade, link)
   local B = ns.BiS
   local row = B and B.TooltipTarget and B.TooltipTarget(itemID, spec)
   local specName = SPEC_NAMES[spec] or spec
+  -- Some listed items only count with one random suffix ("of Shadow Wrath").
+  if row and row.suffix and not (link and link:find(row.suffix, 1, true)) then row = nil end
   if row then
     local label, color
     if row.kind == "target" then
@@ -622,7 +648,7 @@ local function BiSAnnotation(itemID, spec, scoreUpgrade)
       label, specName, row.slot or "gear") .. "|r" }
     if row.source then lines[#lines + 1] = DETAIL .. GREY .. "   List source: " .. row.source .. "|r" end
     return lines
-  elseif scoreUpgrade then
+  elseif scoreUpgrade and spec == "PROT" or scoreUpgrade and spec == "FURY_PVP" or scoreUpgrade and spec == "FURY" or scoreUpgrade and spec == "ARMS" then
     return { BLUE .. ("Score-based upgrade for %s; it is not in the sourced target list."):format(specName) .. "|r" }
   end
 end
@@ -717,6 +743,10 @@ GearAdviceCore = function(link, equipLoc, newStats)
   elseif spec == "ARMS" and main2H and (equipLoc == "INVTYPE_WEAPON" or equipLoc == "INVTYPE_WEAPONMAINHAND") then
     setupNote = "Arms normally uses a two-hander"
   end
+  local warlock = ns.Effects and ns.Effects.WARLOCK_NAMES[spec]
+  if warlock and main2H and slots[1] == 17 then
+    setupNote = "your staff fills both hands, so this also needs a one-hander"
+  end
 
   local slot, oldScore, oldStats
   if #slots == 2 then
@@ -742,6 +772,8 @@ GearAdviceCore = function(link, equipLoc, newStats)
   local lines = {}
   local specName = SPEC_NAMES[spec] or spec
   local pct = 100
+  -- (0.21.0: this was worked out after the "Hypothetical" line used it, so that line always said +100%.)
+  if Worn(slot) then pct = (newScore - oldScore) / math.max(oldScore, 1) * 100 end
   if setupNote then
     if not Worn(slot) then
       lines[1] = YELLOW .. ("Hypothetical %s preview: your %s slot is empty; %s.|r"):format(specName, PAIR_NAMES[slot] or "gear", setupNote)
@@ -784,6 +816,12 @@ GearAdviceCore = function(link, equipLoc, newStats)
       lines[#lines + 1] = "   " .. YELLOW .. KIND[sid] .. ": you can wear plate (more armor, plate set bonuses).|r"
     end
   end
+  if warlock then
+    if main2H and (equipLoc == "INVTYPE_WEAPON" or equipLoc == "INVTYPE_WEAPONMAINHAND") then
+      lines[#lines + 1] = "   " .. YELLOW .. "Compared with your staff alone: you could add an off-hand too.|r"
+    end
+    lines[#lines + 1] = DETAIL .. GREY .. "   " .. ns.Effects.WarlockNote(spec, IsPvPMode(spec)) .. "|r"
+  end
   local okX, extra = pcall(T.SimLines, link, slot, spec, newScore, oldScore, equipLoc)
   if okX and extra then for _, l in ipairs(extra) do lines[#lines + 1] = l end end
   return lines, not setupNote and pct >= 3 and newScore > oldScore + 0.5, pct
@@ -797,7 +835,7 @@ function T.OffSpecAdvice(link, equipLoc, newStats)
   local main = T.Spec()
   local off = E.OffSpec(main, W)
   if off == "FURY" and AskAHDB and (AskAHDB.furyPvP or AskAHDB.spec == "FURY_PVP") then off = "FURY_PVP" end
-  if not off or off == main or not W[off] then return nil end
+  if not off or off == main or not E.SpecOK(off) then return nil end
   local set = E.SpecGear(off)
   FORCE, WORN = off, set
   local ok, lines, up, pct = pcall(GearAdviceCore, link, equipLoc, nil)
@@ -1142,7 +1180,7 @@ function T.Add(tooltip, link)
         end
         if l:sub(1, 1) == DETAIL then More(l:sub(2)) else Line(l) end
       end
-      for _, l in ipairs(BiSAnnotation(itemID, T.Spec(), up) or {}) do
+      for _, l in ipairs(BiSAnnotation(itemID, T.Spec(), up, link) or {}) do
         if l:sub(1, 1) == DETAIL then More(l:sub(2)) else Line(l) end
       end
       -- dual spec: your other spec too. The header verdict follows your
@@ -1154,7 +1192,7 @@ function T.Add(tooltip, link)
           for _, l in ipairs(olines) do
             if l:sub(1, 1) == DETAIL then More(l:sub(2)) else Line(l) end
           end
-          for _, l in ipairs(BiSAnnotation(itemID, ospec, oup) or {}) do
+          for _, l in ipairs(BiSAnnotation(itemID, ospec, oup, link) or {}) do
             if l:sub(1, 1) == DETAIL then More(l:sub(2)) else Line(l) end
           end
         end

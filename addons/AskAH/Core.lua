@@ -60,11 +60,15 @@ local HELP = {
   { "Gear and crafting", {
     { "upgrades", "gear for sale that's an upgrade for you" },
     { "craft <profession>", "most profitable recipes to craft" },
-    { "spec <spec>", "which spec gear advice uses (auto, prot, arms, fury, ...)" },
-    { "fury-pvp on|off", "score your Fury talent set with the common dual-wield 17/34/0 PvP profile" },
-    { "focus threat|balanced|survival", "Prot gear advice: favor damage/threat, both, or staying alive" },
-    { "mode pvp|pve|auto", "Arms/Fury gear advice for PvP or PvE (sim weights); auto = PvP in battlegrounds" },
-    { "offspec auto|arms|prot|fury|fury-pvp|off", "dual spec: which other spec gear tooltips also check (auto = your second talent spec)" },
+    { "spec <spec>", "which spec gear advice uses (auto, prot, arms, fury)", "WARRIOR" },
+    { "spec <spec>", "which spec gear advice uses (auto, affliction, demonology, destruction)", "WARLOCK" },
+    { "fury-pvp on|off", "score your Fury talent set with the common dual-wield 17/34/0 PvP profile", "WARRIOR" },
+    { "pvp-trinket on|off", "Arms keeps your Insignia (breaks stuns) in one trinket slot outside battlegrounds too (default on)", "WARRIOR" },
+    { "focus threat|balanced|survival", "Prot gear advice: favor damage/threat, both, or staying alive", "WARRIOR" },
+    { "mode pvp|pve|auto", "Arms/Fury gear advice for PvP or PvE (sim weights); auto = PvP in battlegrounds", "WARRIOR" },
+    { "mode pvp|pve|auto", "gear advice for PvP or PvE from level 50; auto = PvP in battlegrounds", "WARLOCK" },
+    { "offspec auto|arms|prot|fury|fury-pvp|off", "dual spec: which other spec gear tooltips also check (auto = your second talent spec)", "WARRIOR" },
+    { "offspec auto|off", "dual spec: also check gear for your other talent spec", "WARLOCK" },
     { "gear", "save your worn and bagged gear with AskAH's scores, to check its picks" },
     { "pawn [auto|off|<scale>]", "score gear with your Ask Mr. Robot scale in Pawn (auto), or not" },
   } },
@@ -95,8 +99,9 @@ local function ShowHelp()
   Print("commands (type /askah then the command). Switches are also in Esc > Options > AddOns > AskAH.")
   for _, group in ipairs(HELP) do
     print("  |cff33ccff" .. group[1] .. "|r")
+    local _, class = UnitClass("player")
     for _, c in ipairs(group[2]) do
-      print(("     |cffffd200%s|r  %s"):format(c[1], c[2]))
+      if not c[3] or c[3] == class then print(("     |cffffd200%s|r  %s"):format(c[1], c[2])) end
     end
   end
 end
@@ -170,7 +175,12 @@ SlashCmdList.ASKAH = function(msg)
     local v = rest:upper()
     local ok = { AUTO = "auto", PROT = "PROT", ARMS = "ARMS", FURY = "FURY", FURY_PVP = "FURY_PVP",
       ["FURY-PVP"] = "FURY_PVP", FURYPVP = "FURY_PVP", ROGUE = "ROGUE", HUNTER = "HUNTER",
-      CASTER = "CASTER", HEALER = "HEALER", HYBRID = "HYBRID" }
+      CASTER = "CASTER", HEALER = "HEALER", HYBRID = "HYBRID",
+      AFFLICTION = "AFFLICTION", DEMONOLOGY = "DEMONOLOGY", DESTRUCTION = "DESTRUCTION" }
+    if ok[v] and ok[v] ~= "auto" and not ns.Effects.SpecOK(ok[v]) then
+      Print(rest .. " isn't a spec for your class.")
+      return
+    end
     if ok[v] then
       if ok[v] == "FURY_PVP" then
         AskAHDB.spec, AskAHDB.furyPvP = "auto", true
@@ -191,10 +201,16 @@ SlashCmdList.ASKAH = function(msg)
         end
         local okO, off = pcall(E.OffSpec, ns.Tooltip.Spec())
         print("   other spec line: " .. ((okO and off) and (ns.Tooltip.SPEC_NAMES[off] or off) or "none")
-          .. "; saved setting: " .. tostring(AskAHDB.spec or "auto") .. ", fury-pvp " .. tostring(AskAHDB.furyPvP))
+          .. "; saved setting: " .. tostring(AskAHDB.spec or "auto")
+          .. (ns.Effects.Class() == "WARRIOR" and (", fury-pvp " .. tostring(AskAHDB.furyPvP)) or ""))
       end
-      print("   /askah spec auto|prot|arms|fury|rogue|hunter|caster|healer|hybrid; use /askah fury-pvp on for the Fury PvP profile")
+      local _, class = UnitClass("player")
+      if class == "WARRIOR" then print("   /askah spec auto|prot|arms|fury; use /askah fury-pvp on for the Fury PvP profile")
+      elseif class == "WARLOCK" then print("   /askah spec auto|affliction|demonology|destruction")
+      else print("   /askah spec auto|rogue|hunter|caster|healer|hybrid") end
     end
+  elseif (cmd == "fury-pvp" or cmd == "pvp-trinket" or cmd == "focus") and ns.Effects.Class() ~= "WARRIOR" then
+    Print("/askah " .. cmd .. " is a warrior setting.")
   elseif cmd == "fury-pvp" then
     local v = rest:lower()
     if v == "on" or v == "off" then
@@ -205,6 +221,16 @@ SlashCmdList.ASKAH = function(msg)
       Print("Fury PvP profile " .. v .. "; active talent detection stays enabled (Prot remains Prot, Fury uses 17/34/0 scoring).")
     else
       Print("Fury PvP profile: " .. ((AskAHDB.furyPvP or AskAHDB.spec == "FURY_PVP") and "on" or "off") .. ".  /askah fury-pvp on|off")
+    end
+  elseif cmd == "pvp-trinket" then
+    local v = rest:lower()
+    if v == "on" or v == "off" then
+      AskAHDB.armsPvPTrinket = (v == "on")
+      Print("Arms PvP trinket " .. v .. (v == "on"
+        and ": your Insignia keeps one trinket slot; other trinkets are compared with your second trinket only."
+        or ": Arms scores the Insignia on stats outside battlegrounds."))
+    else
+      Print("Arms PvP trinket: " .. ((AskAHDB.armsPvPTrinket ~= false) and "on" or "off") .. ".  /askah pvp-trinket on|off")
     end
   elseif cmd == "gear" then
     local e, b = ns.Tooltip.Snapshot()
@@ -231,11 +257,11 @@ SlashCmdList.ASKAH = function(msg)
     local v = rest:lower()
     if v == "pvp" or v == "pve" or v == "auto" then
       AskAHDB.gearMode = (v ~= "auto") and v or nil
-      Print("gear advice mode: " .. v .. (v == "auto" and " (PvP in battlegrounds and arenas, PvE elsewhere)" or "") .. ". Arms and Fury use WoWSims Forever weights.")
+      Print("gear advice mode: " .. v .. (v == "auto" and " (PvP in battlegrounds and arenas, PvE elsewhere)" or "") .. (ns.Effects.Class() == "WARRIOR" and ". Arms and Fury use WoWSims Forever weights." or "."))
     else
       local SS = ns.SimScore
       Print("gear advice mode: " .. (AskAHDB.gearMode or "auto") .. (SS and (" (now " .. SS.Mode() .. ")") or "") .. ".  /askah mode pvp|pve|auto")
-      local m = SS and SS.Meta()
+      local m = ns.Effects.Class() == "WARRIOR" and SS and SS.Meta()
       if m then print("   weights: " .. m.source) end
     end
   elseif cmd == "focus" then
@@ -250,7 +276,9 @@ SlashCmdList.ASKAH = function(msg)
     local v = rest:lower()
     local map = { arms = "ARMS", prot = "PROT", protection = "PROT", fury = "FURY", ["fury-pvp"] = "FURY_PVP", off = "off", auto = "auto" }
     local E = ns.Effects
-    if map[v] then
+    if map[v] and v ~= "auto" and v ~= "off" and not ns.Effects.SpecOK(map[v]) then
+      Print(v .. " isn't a spec for your class.")
+    elseif map[v] then
       AskAHDB.offspec = (v ~= "auto") and map[v] or nil
       if AskQuestDB then AskQuestDB.offspec = AskAHDB.offspec end
       Print("other spec for gear advice: " .. v .. ".")
@@ -258,7 +286,7 @@ SlashCmdList.ASKAH = function(msg)
       local main = ns.Tooltip and ns.Tooltip.Spec()
       local off = E and E.OffSpec(main)
       local names = ns.Tooltip and ns.Tooltip.SPEC_NAMES or {}
-      Print(("spec now: %s, other spec: %s%s.  /askah offspec auto|arms|prot|fury|fury-pvp|off"):format(names[main] or tostring(main),
+      Print(("spec now: %s, other spec: %s%s.  /askah offspec auto|" .. (ns.Effects.Class() == "WARRIOR" and "arms|prot|fury|fury-pvp|" or "") .. "off"):format(names[main] or tostring(main),
         off and (names[off] or off) or "none", (off and E.SpecGear(off)) and " (its gear is saved)" or (off and " (no saved gear yet: switch to it once)" or "")))
     end
   elseif cmd == "ahtype" then

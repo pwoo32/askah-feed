@@ -260,7 +260,7 @@ function AV.AvgRep()
 end
 
 local function OpenGuide()
-  if ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.av then ns.Route.Toggle("av") else AV.Toggle() end
+  if ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.av and ns.Route.Allowed(ns.Route.GUIDES.av) then ns.Route.Toggle("av") else AV.Toggle() end
 end
 AV.OpenGuide = OpenGuide
 
@@ -448,6 +448,34 @@ end
 
 -- -------------------------------------------------------------------------
 -- Plan window
+-- The job and reward lines are written for a Prot warrior; other classes get their own or none.
+local JOB = {
+  WARLOCK = {
+    "|cffffd200Warlock job|r",
+    "  - Put Corruption on everyone in the middle fights and Fear their healers.",
+    "  - Hit anyone clicking a tower flag. Stay with your healers.",
+    "  - Bosses: damage spells up, then Wrack. The tanks take Galvangar and Drek'Thar.",
+    "",
+  },
+}
+function AV.PlanLines()
+  local _, class = UnitClass("player")
+  if class == "WARRIOR" then return AV.PLAN end
+  local out, skip = {}, false
+  for _, l in ipairs(AV.PLAN) do
+    if l:find("Prot Warrior job", 1, true) then
+      skip = true
+      for _, j in ipairs(JOB[class] or {}) do out[#out + 1] = j end
+    elseif l:find("^|cffffd200") then skip = false end
+    if l:find("^  %- Honored 9,000") or l:find("^  %- Revered 21,000") then l = nil
+    elseif l:find("^  %- Exalted 42,000") then l = "  - Exalted 42,000: Stormpike Battle Charger (200g outside, 800g inside AV)." end
+    if l and not skip then
+      out[#out + 1] = (l:gsub("around it: you tank them%.", "around it."):gsub(" Tank one Warmaster off the main tank%.", ""))
+    end
+  end
+  return out
+end
+
 local win
 function AV.Toggle()
   if win then win:SetShown(not win:IsShown()) return end
@@ -467,7 +495,7 @@ function AV.Toggle()
   local fs = child:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   fs:SetPoint("TOPLEFT"); fs:SetWidth(570)
   fs:SetJustifyH("LEFT"); fs:SetSpacing(2)
-  fs:SetText(table.concat(AV.PLAN, "\n"))
+  fs:SetText(table.concat(AV.PlanLines(), "\n"))
   child:SetHeight(fs:GetStringHeight() + 10)
 end
 

@@ -542,6 +542,7 @@ end
 
 ns.Route.Register({
   key = "hyjal",
+  class = "WARRIOR",
   title = "Mount Hyjal to 60 (with the Horn of Ve'han)",
   foot = "Forever data: quests, XP, prerequisites and NPC spots from Forever's QuestieDB.  Click a line to pin it.  /aq hyjal next",
   phases = PHASES,
@@ -575,6 +576,7 @@ end
 
 ns.Route.Register({
   key = "horn",
+  class = "WARRIOR",
   title = "Horn of Ve'han (Work Well Done)",
   foot = "Every objective has a map pin: click a line to pin it.  /aq horn",
   phases = HORN,

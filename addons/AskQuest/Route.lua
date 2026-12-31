@@ -347,9 +347,24 @@ R.QI = {
   [97010] = { name = "Blind Vengeance", req = 56, lvl = 59, why = "", what = "Climb to the top of the Horde Mage Tower and throw an Explosive Runeshard to signal for Maerion Thaelemaches to launch his attack on the demons.", enders = { { 267097, "Maerion Thaelemaches", 2482, 63.4, 26.1 } }, givers = { { 267097, "Maerion Thaelemaches", 2482, 63.4, 26.1 } }, pany = { 97009 }, pall = {  }, pnames = { [97009] = "Maerion's Misery" } },
   [99670] = { name = "Return to Jereman", req = 54, lvl = 60, why = "", what = "Return to Jereman at the Cradle of Tranquility.", enders = { { 267158, "Jereman", 2482, 41.1, 45.2 } }, givers = { { 40833, "Tiala Whitemane", 2482, 68.8, 50.6 } }, pany = { 92833 }, pall = {  }, pnames = { [92833] = "Ve'han's Fall" } },
 }
-R.GUIDES.road = { key = "road", title = "Road to 60", phases = R.PHASES, qi = R.QI }
+R.GUIDES.road = { key = "road", class = "WARRIOR", title = "Road to 60", phases = R.PHASES, qi = R.QI }
 G = R.GUIDES.road
 function R.Register(g) R.GUIDES[g.key] = g; allQI = nil end
+
+-- Guides are written for one class (g.class). Yours shows only your class's guides
+-- (0.10.0): warriors see the warrior ones, warlocks the warlock one.
+local DEFAULT_GUIDE = { WARRIOR = "road", WARLOCK = "warlock" }
+local function MyClass() local _, c = UnitClass("player"); return c end
+function R.Allowed(g) return g and (not g.class or g.class == MyClass()) or false end
+function R.DefaultKey()
+  local k = DEFAULT_GUIDE[MyClass() or ""]
+  return k and R.GUIDES[k] and k or nil
+end
+local function NoGuide(key)
+  local g = key and R.GUIDES[key]
+  if g then ns.Print(("\"%s\" is a %s guide."):format(g.title, (g.class or ""):lower()))
+  else ns.Print("there's no guide for your class yet.") end
+end
 
 local TAG = {
   ATTUNE = { "|cffc080ff", "Attunement" },
@@ -379,12 +394,14 @@ end
 
 local function QIof(id)
   if G and G.qi and G.qi[id] then return G.qi[id] end
-  for _, g in pairs(R.GUIDES) do if g.qi and g.qi[id] then return g.qi[id] end end
+  for _, g in pairs(R.GUIDES) do if R.Allowed(g) and g.qi and g.qi[id] then return g.qi[id] end end
 end
 function R.AllQI()
   if allQI then return allQI end
   allQI = {}
-  for _, g in pairs(R.GUIDES) do for id, qi in pairs(g.qi or {}) do allQI[id] = allQI[id] or qi end end
+  for _, g in pairs(R.GUIDES) do
+    if R.Allowed(g) then for id, qi in pairs(g.qi or {}) do allQI[id] = allQI[id] or qi end end
+  end
   return allQI
 end
 
@@ -1237,7 +1254,8 @@ local function Create()
 end
 
 function R.Use(key)
-  local g = R.GUIDES[key or "road"] or R.GUIDES.road
+  local g = R.GUIDES[key or R.DefaultKey() or ""]
+  if not R.Allowed(g) then return nil end
   if G == g then return false end
   G = g
   selected, selPhase, selIndex = nil, nil, nil
@@ -1249,6 +1267,7 @@ end
 
 function R.Toggle(key)
   local switched = R.Use(key)
+  if switched == nil then return NoGuide(key) end
   if not win then Create() win:Show() Redraw() GoNext() return end
   if switched then
     if restoreButton then restoreButton:Hide() end
@@ -1265,6 +1284,7 @@ end
 -- Open a guide (always shows it; Toggle hides it when it's already open).
 function R.Open(key)
   local switched = R.Use(key)
+  if switched == nil then return NoGuide(key) end
   if not win then Create() win:Show() Redraw() GoNext() return end
   if restoreButton then restoreButton:Hide() end
   win:Show()
@@ -1274,7 +1294,7 @@ end
 -- Guides menu: every registered guide as a button, so none needs a slash command.
 -- Opened from the Guides button in this window, the AskQuest window, right-click
 -- on the minimized "Guide" button and Ctrl-click on the minimap button.
-R.ORDER = { "road", "hyjal", "horn", "av", "bis" }
+R.ORDER = { "warlock", "wlbis", "road", "hyjal", "horn", "av", "bis" }
 local guideMenu
 function R.GuideMenu(anchor)
   if guideMenu and guideMenu:IsShown() and guideMenu.anchor == anchor then guideMenu:Hide() return end
@@ -1296,10 +1316,11 @@ function R.GuideMenu(anchor)
     tinsert(UISpecialFrames, "AskQuestGuideMenu")
   end
   local keys, seen = {}, {}
-  for _, k in ipairs(R.ORDER) do if R.GUIDES[k] then keys[#keys + 1] = k; seen[k] = true end end
+  for _, k in ipairs(R.ORDER) do if R.Allowed(R.GUIDES[k]) then keys[#keys + 1] = k; seen[k] = true end end
   local extra = {}
-  for k in pairs(R.GUIDES) do if not seen[k] then extra[#extra + 1] = k end end
+  for k, g in pairs(R.GUIDES) do if not seen[k] and R.Allowed(g) then extra[#extra + 1] = k end end
   table.sort(extra)
+  if #keys == 0 and #extra == 0 then NoGuide() return end
   for _, k in ipairs(extra) do keys[#keys + 1] = k end
   for i, k in ipairs(keys) do
     local b = guideMenu.buttons[i]
@@ -1322,7 +1343,9 @@ end
 ns.GuideMenu = R.GuideMenu
 
 function R.PrintNext(key)
-  if key then R.Use(key) end
+  if key or not R.Allowed(G) then
+    if R.Use(key) == nil then return NoGuide(key) end
+  end
   local s, p, pi, si = R.NextStep()
   if not s then ns.Print(G.title .. ": every step is done.") return end
   ns.Print(("%s, phase %d (%s), step %d: |cffffd200%s|r"):format(G.title, pi, p.title, si, s.title))
@@ -1435,7 +1458,7 @@ local function CheckNPC()
       db.reports[id] = nil
     else
       if not db.reports[id] then
-        ns.Print(("Road to 60 check: %s did not offer |cffffd200%s|r, which the guide expects from them now. Saved; type /aqcheck to list."):format(who, qi.name))
+        ns.Print(("Guide check: %s did not offer |cffffd200%s|r, which the guide expects from them now. Saved; type /aqcheck to list."):format(who, qi.name))
       end
       db.reports[id] = { npc = who, npcID = npc, level = UnitLevel("player") or 0, when = date and date("%Y-%m-%d %H:%M") or "" }
     end
@@ -1453,7 +1476,7 @@ function R.PrintReports()
       ns.Print(("%s (%d): %s did not offer it at level %d, %s"):format(qi and qi.name or "quest", id, r.npc, r.level, r.when or ""))
     end
   end
-  if n == 0 then ns.Print("Road to 60 check: no mismatches recorded. Every quest giver you talked to offered what the guide expected.") end
+  if n == 0 then ns.Print("Guide check: no mismatches recorded. Every quest giver you talked to offered what the guide expected.") end
 end
 
 local chk = CreateFrame("Frame")

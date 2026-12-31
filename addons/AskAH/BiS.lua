@@ -180,10 +180,10 @@ local function normalizeSpec(spec)
 end
 
 local TOOLTIP_TARGETS = {}
-local function indexTarget(id, spec, kind, name, slot, source)
+local function indexTarget(id, spec, kind, name, slot, source, suffix)
   if id and id > 0 then
     TOOLTIP_TARGETS[spec] = TOOLTIP_TARGETS[spec] or {}
-    TOOLTIP_TARGETS[spec][id] = { kind = kind, name = name, slot = slot, source = source }
+    TOOLTIP_TARGETS[spec][id] = { kind = kind, name = name, slot = slot, source = source, suffix = suffix }
   end
 end
 for _, x in ipairs(B.PRERAID) do
@@ -197,6 +197,7 @@ for _, x in ipairs(B.FURY_PVP_DW.slots) do
     indexTarget(item.id, "fury-pvp", item.kind, item.name, x.slot, item.source)
   end
 end
+B.IndexTarget = indexTarget -- WarlockGear.lua adds the warlock list
 function B.TooltipTarget(itemID, spec)
   local bySpec = TOOLTIP_TARGETS[normalizeSpec(spec)]
   return bySpec and bySpec[tonumber(itemID)] or nil

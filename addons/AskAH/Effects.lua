@@ -27,6 +27,7 @@ local HITS_TAKEN_PM = 24      -- melee hits you take per minute while tanking
 -- Prot: Revenge, Sunder, Shield Slam, Thunder Clap (8). Arms: Mortal Strike,
 -- Slam, Overpower, Execute, Sweeping Strikes hits (20). Fury: Bloodthirst,
 -- Whirlwind, Execute, Hamstring (18). Rough counts, not sims (Dec 16 2026).
+-- (Warlocks never melee, so weapon procs count nothing for them: see AddText.)
 local INSTANTS = { PROT = 8, ARMS = 20, FURY = 18, FURY_PVP = 18 }
 local USE_FACTOR = 0.8
 local PCT_TO_RATING = { HIT = 10, CRIT = 14, DODGE = 12, PARRY = 15, BLOCK = 5 } -- Forever item ratings per 1%
@@ -53,6 +54,137 @@ local function InstantsPM()
     if loc == "INVTYPE_2HWEAPON" then return INSTANTS.ARMS end
   end
   return INSTANTS.PROT
+end
+
+-------------------------------------------------------------------------------
+-- One class, one set of numbers (0.21.0). Warriors get warrior specs, warlocks
+-- get warlock specs; a spec saved on another character is ignored.
+-------------------------------------------------------------------------------
+local CLASS_SPECS = {
+  WARRIOR = { PROT = true, ARMS = true, FURY = true, FURY_PVP = true },
+  WARLOCK = { AFFLICTION = true, DEMONOLOGY = true, DESTRUCTION = true },
+  ROGUE = { ROGUE = true }, HUNTER = { HUNTER = true }, MAGE = { CASTER = true },
+  PRIEST = { CASTER = true, HEALER = true },
+  PALADIN = { HYBRID = true, HEALER = true, CASTER = true },
+  SHAMAN = { HYBRID = true, HEALER = true, CASTER = true },
+  DRUID = { HYBRID = true, HEALER = true, CASTER = true },
+}
+function E.Class()
+  local _, c = UnitClass("player")
+  return c
+end
+function E.SpecOK(spec)
+  local t = CLASS_SPECS[E.Class() or ""]
+  return (t and spec and t[spec]) or false
+end
+-- Stats the class can't use, left out of the "+5 X, -3 Y" line.
+local HIDE = {
+  WARLOCK = { STR = true, AGI = true, AP = true, RAP = true, BLOCKVALUE = true, BLOCK = true, DODGE = true, PARRY = true,
+              DEFENSE = true, EXP = true, PDPS = true, WDPS = true, MIT = true, THREAT = true, HEAL = true },
+  WARRIOR = { INT = true, SP = true, HEAL = true, MP5 = true },
+}
+function E.HideStat(key)
+  local h = HIDE[E.Class() or ""]
+  return h and h[key] or false
+end
+
+-- Warlock weights, 1 Spell Power = 1. 10 hit rating = 1%, 14 crit rating = 1%.
+--   Under 58: Timesaver's Forever warlock leveling weights (Dec 1 2026): 1% hit 12,
+--     1% crit 7, wand DPS 2, Int 0.4, Spirit 0.3, Stamina 0.3, MP5 1. Warcraft Tavern
+--     has the same order. From 30 Drain Life beats the wand, so wand DPS drops to 0.3.
+--     Fire share under 58 is a judgment: Immolate early, then only on tough mobs.
+--   58+: WoWSims Forever (commit b13a5478e, Dec 30 2026), pre-raid gear, level 63
+--     boss, raid buffs, 2000 iterations. Affliction 35/11/5 with Wrack, Demonology
+--     Shadow, Destruction Fire. The sim gives Stamina 0; 0.15 is a judgment so that
+--     health breaks ties.
+--   PvP mode: no sim or published numbers exist. These follow the guides' stat order
+--     (Affliction: damage, Stamina, Int, Spirit, hit, crit; Soul Link: Stamina first).
+local WLW = {
+  LEVEL = { SP = 1, SHADOW = 1, FIRE = 0.15, HIT = 1.2, CRIT = 0.5, HASTE = 0.3, INT = 0.4, SPI = 0.3, STA = 0.3, MP5 = 1, PIERCE = 0.2 },
+  AFFLICTION = { SP = 1, SHADOW = 1, FIRE = 0, HIT = 0.73, CRIT = 0.76, HASTE = 0.34, INT = 0.36, SPI = 0.04, MP5 = 0.28, PIERCE = 0.35, STA = 0.15 },
+  DEMONOLOGY = { SP = 1, SHADOW = 0.91, FIRE = 0.09, HIT = 1.35, CRIT = 0.71, HASTE = 1.06, INT = 0.41, SPI = 0.26, MP5 = 0.42, PIERCE = 1.41, STA = 0.15 },
+  DESTRUCTION = { SP = 1, SHADOW = 0.34, FIRE = 0.66, HIT = 1.02, CRIT = 0.70, HASTE = 1.08, INT = 0.32, SPI = 0.20, MP5 = 0.30, PIERCE = 2.72, STA = 0.15 },
+  PVP = { SP = 1, SHADOW = 1, FIRE = 0, STA = 0.7, INT = 0.45, SPI = 0.35, HIT = 0.3, CRIT = 0.25, HASTE = 0.2, MP5 = 0.4, PIERCE = 0.3 },
+}
+E.WARLOCK_NAMES = { AFFLICTION = "Affliction", DEMONOLOGY = "Demonology", DESTRUCTION = "Destruction" }
+local wlCache = {}
+-- Spell hit % from gear (rating), or nil when it can't be read.
+local function GearSpellHit()
+  if not (GetCombatRatingBonus and CR_HIT_SPELL) then return nil end
+  local v = try(GetCombatRatingBonus, CR_HIT_SPELL)
+  if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then return nil end
+  return v
+end
+function E.WarlockWeights(spec, pvp)
+  local level = UnitLevel("player") or 1
+  if issecretvalue and issecretvalue(level) then level = 60 end
+  local hit = GearSpellHit()
+  -- Misses to remove: 17% on a boss, about 6% on mobs up to 2 levels above you.
+  -- Affliction's Suppression gives 5% (points 15-18 while leveling).
+  local need = level >= 58 and 17 or 6
+  if spec == "AFFLICTION" then need = need - (level >= 58 and 5 or math.max(0, math.min(4, level - 14))) end
+  local capped = hit and hit >= need + 1 or false -- 1% spare, so taking a hit piece off isn't free
+  pvp = pvp and level >= 50 or false
+  local key = table.concat({ spec, level, tostring(pvp), tostring(capped) }, ":")
+  if wlCache[key] then return wlCache[key] end
+  local base = pvp and WLW.PVP or (level >= 58 and WLW[spec]) or WLW.LEVEL
+  local w = {}
+  for k, v in pairs(base) do w[k] = v end
+  if base ~= WLW[spec] then
+    if spec == "DEMONOLOGY" then w.SHADOW, w.FIRE = 0.9, 0.1
+    elseif spec == "DESTRUCTION" then w.SHADOW, w.FIRE = 0.3, 0.7
+    elseif base == WLW.LEVEL and level < 10 then w.FIRE = 0.5 end
+  end
+  if pvp and spec == "DEMONOLOGY" then w.STA = 1.2 end -- Soul Link: Stamina first
+  if capped and not pvp then w.HIT = 0.05 end
+  w.ARMOR = 0.005
+  w.DPS, w.PDPS, w.WDPS, w.MIT, w.THREAT, w.RES = 0, 0, 0, 0, 0, 0.03
+  w.RDPS = level < 30 and 2 or (level < 58 and 0.3 or 0.05) -- wand damage
+  wlCache[key] = w
+  return w
+end
+-- One line saying where a warlock score comes from (Shift detail).
+function E.WarlockNote(spec, pvp)
+  local level = UnitLevel("player") or 1
+  local name = E.WARLOCK_NAMES[spec] or "Warlock"
+  if pvp and level >= 50 then return name .. " PvP: guides' stat order, no tested numbers exist." end
+  if level >= 58 then return name .. " weights: WoWSims Forever, Dec 30, pre-raid gear." end
+  return ("%s leveling weights: Timesaver (Dec 1). Wand damage counts %s."):format(name, level < 30 and "most until 30" or "little from 30")
+end
+-- What a warlock doesn't use from an item: melee damage and weapon speed.
+function E.ClassStats(s, link)
+  if E.Class() ~= "WARLOCK" or not s.DPS then return s end
+  local inst = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  local loc = link and inst and select(4, try(inst, link))
+  if not loc then
+    local B = AskAHBlizzAPI
+    local it = link and B and B.Item and B.Item(tonumber(link:match("item:(%d+)")))
+    loc = it and it.equipLoc
+  end
+  if loc and loc ~= "INVTYPE_RANGEDRIGHT" and loc ~= "INVTYPE_RANGED" then s.DPS = nil end
+  return s
+end
+-- Spell stats in item text: "+18 Spell Power", "Increases damage done by Shadow
+-- spells and effects by up to 14", "Restores 5 mana per 5 sec".
+local SCHOOL = { shadow = "SHADOW", fire = "FIRE" }
+local function SpellText(t, buff)
+  local school
+  if not t:find("resist") and not t:find("chance") then
+    for word, key in pairs(SCHOOL) do
+      -- "+21 Shadow Spell Damage" / "+21 Shadow Power" (random suffixes "of Shadow Wrath"),
+      -- "+21 Damage Done by Shadow Spells", "Increases Shadow spell power by 21"
+      local x = t:match("damage done by " .. word .. " spells and effects by up to (%d+)") or t:match("%+(%d+) damage done by " .. word)
+        or t:match("%+(%d+) " .. word .. " %a") or t:match(word .. " wrath %+(%d+)")
+        or t:match(word .. " spell damage by[%a ]- (%d+)") or t:match(word .. " spell power by[%a ]- (%d+)") or t:match(word .. " damage by[%a ]- (%d+)")
+      if x then buff[key] = (buff[key] or 0) + tonumber(x); school = true end
+    end
+  end
+  local n = not school and (t:match("damage and healing done by magical spells and effects by up to (%d+)")
+    or t:match("spell power by up to (%d+)") or t:match("spell power by (%d+)") or t:match("%+(%d+) spell power")
+    or t:match("%+(%d+) damage and healing spells") or t:match("%+(%d+) spell damage"))
+  if n then buff.SP = (buff.SP or 0) + tonumber(n) end
+  local mp5 = t:match("(%d+) mana per 5 sec") or t:match("(%d+) mana every 5 sec")
+  if mp5 then buff.MP5 = (buff.MP5 or 0) + tonumber(mp5) end
 end
 
 -------------------------------------------------------------------------------
@@ -217,6 +349,7 @@ local function Effect(t, ctx)
   if bv then buff.BLOCKVALUE = (buff.BLOCKVALUE or 0) + Num(bv) end
   local thr = t:match("threat[%a ]-by (%d+)%%")
   if thr and not t:find("reduc") then buff.THREAT = Num(thr) end
+  if E.Class() == "WARLOCK" then SpellText(t, buff) end
   return inst, buff, dur
 end
 
@@ -275,12 +408,14 @@ function E.AddText(s, text, ctx, kind)
   local perMin, uptime
   local pct = tonumber(t:match("(%d+%.?%d*)%% chance"))
   local struck = t:find("when struck") or t:find("when hit") or t:find("when you are hit")
+  if E.Class() == "WARLOCK" and (kind == "proc" or pct) and not struck and not t:find("spell") then return false end
   if kind == "use" then
     local cd = Cooldown(t) or 120
     perMin = 60 / cd * USE_FACTOR
     uptime = math.min(1, (dur or 0) / cd) * USE_FACTOR
   elseif kind == "proc" or pct or struck then
     if struck then perMin = (pct and pct / 100 or 1) * HITS_TAKEN_PM
+    elseif pct and E.Class() == "WARLOCK" then perMin = pct / 100 * 20 -- about 20 casts a minute
     elseif pct then perMin = pct / 100 * (60 / ctx.wspeed + InstantsPM())
     else perMin = (ctx.wspeed / 60) * (60 / ctx.wspeed + InstantsPM()) end -- 1 PPM, rolls on instants too
     uptime = dur and math.min(1, perMin * dur / 60) or 0
@@ -343,6 +478,11 @@ local WORDS = { strength = "STR", agility = "AGI", stamina = "STA", intellect = 
 -- "+7 Stamina", "+1% Dodge", "+3 Weapon Damage", "+4 All Stats", "+50 Health",
 -- "+10 Fire Resistance". Adds to t, returns true if it read the line.
 local function PlusLine(t, low, ctx, isWeapon)
+  if E.Class() == "WARLOCK" then
+    local sp = {}
+    SpellText(low, sp)
+    if next(sp) then for k, v in pairs(sp) do t[k] = (t[k] or 0) + v end return true end
+  end
   low = low:gsub("^enchanted: ", ""):gsub("^%a[%a ]- %((.-)%)$", "%1") -- "Reinforced (+24 Armor)" -> "+24 armor"
   local n, pct, word = low:match("^%+(%d+%.?%d*)(%%?) ([%a ]+)%.?$")
   n = tonumber(n)
@@ -660,6 +800,18 @@ local function ScaleList()
 end
 E.PawnScales = ScaleList
 
+-- A scale made for another class is never used (Pawn scales are account-wide).
+local OTHER_CLASS = {
+  WARLOCK = { "prot", "arms", "fury", "warrior", "tank" },
+  WARRIOR = { "afflic", "demono", "destruct", "warlock" },
+}
+local function ScaleFitsClass(sc, label)
+  local _, class, classID = UnitClass("player")
+  if type(sc.ClassID) == "number" and classID and sc.ClassID ~= classID then return false end
+  for _, word in ipairs(OTHER_CLASS[class or ""] or {}) do if label:find(word) then return false end end
+  return true
+end
+
 function E.PawnScale()
   local want = AskAHDB and AskAHDB.pawnScale
   if want == "off" then return nil end
@@ -677,6 +829,7 @@ function E.PawnScale()
       if label:find("prot") or label:find("tank") then rank = rank + 5 end
       if sc.IsVisible then rank = rank + 2 end
     end
+    if rank and not ScaleFitsClass(sc, label) then rank = nil end
     if rank and (not bestRank or rank > bestRank) then best, bestRank = sc, rank end
   end
   if not best then return nil end
@@ -712,7 +865,23 @@ local RAW = { EXTRA_ARMOR = "ARMOR", EXPERTISE_RATING = "EXP", HASTE_RATING = "H
   FIRE_RESISTANCE = "RES", FROST_RESISTANCE = "RES", NATURE_RESISTANCE = "RES",
   SHADOW_RESISTANCE = "RES", ARCANE_RESISTANCE = "RES", HOLY_RESISTANCE = "RES" }
 local CLASSIC_PCT = { HIT = 10, CRIT = 14, DODGE = 12, PARRY = 15, BLOCK = 5 }
+local RAW_WARLOCK = { BONUS_STAT_SHADOW_DAMAGE_DONE = "SHADOW", BONUS_STAT_FIRE_DAMAGE_DONE = "FIRE", SPELL_PENETRATION = "PIERCE" }
+-- The same from the game's own stat list (random-suffix items aren't in Blizzard's data).
+function E.RawSpell(raw, s)
+  if E.Class() ~= "WARLOCK" then return s end
+  for k, v in pairs(raw or {}) do
+    if type(k) == "string" and type(v) == "number" and (k:find("DAMAGE") or k:find("POWER")) then
+      if k:find("SHADOW") then s.SHADOW = (s.SHADOW or 0) + v elseif k:find("FIRE") then s.FIRE = (s.FIRE or 0) + v end
+    end
+  end
+  return s
+end
 function E.Normalize(s, link)
+  if E.Class() == "WARLOCK" then
+    for raw, key in pairs(RAW_WARLOCK) do
+      if s[raw] then s[key] = (s[key] or 0) + s[raw]; s[raw] = nil end
+    end
+  end
   for raw, key in pairs(RAW) do
     if s[raw] then s[key] = (s[key] or 0) + s[raw]; s[raw] = nil end
   end
@@ -744,8 +913,12 @@ end
 -- So AskAH/AskQuest remember what you wear in each spec and compare an item
 -- for your other spec against that set.
 -------------------------------------------------------------------------------
-local TREE = { WARRIOR = { "ARMS", "FURY", "PROT" } }
-local TREE_NAMES = { arms = "ARMS", fury = "FURY", protection = "PROT" }
+local TREE = { WARRIOR = { "ARMS", "FURY", "PROT" }, WARLOCK = { "AFFLICTION", "DEMONOLOGY", "DESTRUCTION" } }
+local CLASS_TREES = {
+  WARRIOR = { arms = "ARMS", fury = "FURY", protection = "PROT" },
+  WARLOCK = { affliction = "AFFLICTION", demonology = "DEMONOLOGY", destruction = "DESTRUCTION" },
+}
+local function TreeName(s) local t = CLASS_TREES[E.Class() or ""]; return t and t[s:lower()] end
 
 function E.NumGroups()
   local n = (GetNumTalentGroups and try(GetNumTalentGroups))
@@ -769,7 +942,7 @@ local function TabSpec(class, tab)
   local r = { try(GetTalentTabInfo, tab) }
   for i = 1, 6 do
     local v = r[i]
-    if type(v) == "string" and TREE_NAMES[v:lower()] then return TREE_NAMES[v:lower()] end
+    if type(v) == "string" and TreeName(v) then return TreeName(v) end
   end
   return TREE[class] and TREE[class][tab]
 end
@@ -790,7 +963,7 @@ local function TraitGroupSpec(g)
     if okDisplay and type(displays) == "table" then
       for _, d in ipairs(displays) do
         if type(d) == "table" and type(d.groupID) == "number" then
-          local name = type(d.displayName) == "string" and TREE_NAMES[d.displayName:lower()]
+          local name = type(d.displayName) == "string" and TreeName(d.displayName)
           if not name and TREE[class] then name = TREE[class][(tonumber(d.orderIndex) or 0) + 1] end
           names[d.groupID], totals[d.groupID] = name, totals[d.groupID] or 0
         end
@@ -861,6 +1034,7 @@ function E.OffSpec(main, known)
   local db = DB()
   local forced = db and db.offspec
   if forced == "off" then return nil end
+  if forced and forced ~= "auto" and not E.SpecOK(forced) then forced = nil end -- set on another class
   -- A saved manual choice can outlive a talent change (for example, a former
   -- Fury selection after the second group was changed to Arms). Read the
   -- actual inactive talent group first; only use the manual preference when

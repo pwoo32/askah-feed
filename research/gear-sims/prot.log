@@ -1,0 +1,46 @@
+=== RUN   TestPreBiSEp
+Pre-BiS - Offensive
+stat                      ep     ± se
+Stamina               1.1521   0.0052
+HP5                   0.0644   0.0022
+Strength              0.6197   0.0003
+Agility               0.6433   0.0462
+AttackPower           0.2660   0.0001
+HitRating             0.0535   0.0300
+HasteRating           0.2319   0.0749
+CritRating            0.4257   0.0093
+ArmorPenetration      0.1144   0.0001
+ExpertiseRating       2.5866   0.1068
+DefenseRating         0.3957   0.0608
+BlockRating           0.0353   0.0554
+BlockValue            0.6912   0.0020
+DodgeRating           0.1293   0.0473
+ParryRating           0.1355   0.0320
+Armor                 0.0679   0.0004
+BonusArmor            0.0679   0.0004
+ArmorNoMods           0.0657   0.0004
+MainHandDps           1.4138   0.0009
+Pre-BiS - Balanced
+stat                      ep     ± se
+Stamina               1.1498   0.0027
+HP5                   0.0670   0.0006
+Strength              0.6230   0.0003
+Agility               0.5673   0.0494
+AttackPower           0.2662   0.0001
+HitRating             0.0328   0.0286
+HasteRating           0.2737   0.0717
+CritRating            0.4212   0.0223
+ArmorPenetration      0.1060   0.0001
+ExpertiseRating       2.0271   0.1030
+DefenseRating         0.4164   0.0615
+BlockRating           0.0963   0.0643
+BlockValue            0.7490   0.0010
+DodgeRating           0.1373   0.0474
+ParryRating           0.1525   0.0339
+Armor                 0.0681   0.0002
+BonusArmor            0.0681   0.0002
+ArmorNoMods           0.0657   0.0002
+MainHandDps           1.3903   0.0010
+--- PASS: TestPreBiSEp (260.96s)
+PASS
+ok  	github.com/wowsims/forever/sim/warrior/protection	261.141s

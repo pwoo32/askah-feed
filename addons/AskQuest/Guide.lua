@@ -32,6 +32,23 @@ local ALLIANCE = {
   { 58, 60, { "Mount Hyjal" }, {} },
 }
 
+-- Warlock, Alliance (Dec 31 2026): zones with the most quest XP open to a warlock per
+-- level band, from QuestieDB Forever; dungeons from ConquestCapped (Dec 30).
+local WARLOCK = {
+  { 1, 10, { "Dun Morogh" }, {} },
+  { 10, 15, { "Loch Modan" }, { "Hall of Thanes" } },
+  { 15, 20, { "Westfall", "Darkshore" }, { "Hall of Thanes", "The Deadmines" } },
+  { 21, 25, { "Duskwood", "Wetlands", "Ashenvale", "Stonetalon Mountains", "Redridge Mountains" },
+            { "The Deadmines", "The Stockade", "Blackfathom Deeps" } },
+  { 26, 30, { "Wetlands", "Ashenvale", "Duskwood" }, { "Blackfathom Deeps", "Excavation Site: Wetlands" } },
+  { 31, 35, { "Desolace", "Stranglethorn Vale" }, { "Gnomeregan", "Dalaran" } },
+  { 36, 40, { "Riverglades", "Stranglethorn Vale", "Desolace" }, { "The Drowned City" } },
+  { 41, 45, { "Riverglades", "Stranglethorn Vale", "Shen'dralas" }, { "Krol'dok Stronghold", "Uldaman" } },
+  { 46, 50, { "Feralas", "Searing Gorge", "Tanaris" }, { "Zul'Farrak", "Maraudon" } },
+  { 51, 55, { "Un'Goro Crater", "Felwood" }, { "Alcaz Island", "The Temple of Atal'Hakkar", "Blackrock Depths" } },
+  { 56, 60, { "Mount Hyjal" }, { "Blackrock Depths" } },
+}
+
 -- Guides say these aren't worth it for Alliance (few quests, long walks).
 local SKIP = {
   ["Shadowfang Keep"] = "guides say skip it for Alliance (almost no Alliance quests)",
@@ -52,8 +69,11 @@ end
 function G.Plan(level)
   if UnitFactionGroup and UnitFactionGroup("player") == "Horde" then return nil end
   local zones, dungeons, names = {}, {}, {}
-  for _, b in ipairs(ALLIANCE) do
-    if level >= b[1] - 1 and level <= b[2] + 1 then
+  local _, class = UnitClass("player")
+  local route, slack = ALLIANCE, 1
+  if class == "WARLOCK" then route, slack = WARLOCK, 0 end
+  for _, b in ipairs(route) do
+    if level >= b[1] - slack and level <= b[2] + slack then
       for _, n in ipairs(b[3]) do local i = Z(n); if i and not zones[i] then zones[i] = true; names[#names + 1] = n end end
       for _, n in ipairs(b[4]) do local i = Z(n); if i then dungeons[i] = true end end
     end

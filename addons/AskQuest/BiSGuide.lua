@@ -282,6 +282,7 @@ end
 
 ns.Route.Register({
   key = "bis",
+  class = "WARRIOR",
   title = "Prot Warrior BiS: where to get every piece",
   foot = "Drop chances are Classic data (Forever hasn't published its own). Items tick when they're in your bags, bank or equipped.  Right-click a step to tick it by hand.",
   phases = PHASES,

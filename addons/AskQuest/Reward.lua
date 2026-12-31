@@ -97,6 +97,10 @@ local FOCUS = {
 local HP_PER_STA = 15 -- WoW: Forever hotfix Dec 1 2026 (was 10)
 local wcache, wkey = {}, {} -- per spec (dual spec scores both)
 local function Weights(spec)
+  local E = ns.Effects
+  if E and E.WARLOCK_NAMES and E.WARLOCK_NAMES[spec] then
+    return E.WarlockWeights(spec, AskAHDB and AskAHDB.gearMode == "pvp")
+  end
   local base = W[spec]
   local level = UnitLevel("player") or 1
   if spec == "PROT" and level >= 58 then base = W.PROT60 end
@@ -162,7 +166,8 @@ local function Weights(spec)
   return w
 end
 local SPEC_NAMES = { PROT = "Prot", ARMS = "Arms", FURY = "Fury", ROGUE = "Rogue", HUNTER = "Hunter",
-  CASTER = "Caster", HEALER = "Healer", HYBRID = "Hybrid" }
+  CASTER = "Caster", HEALER = "Healer", HYBRID = "Hybrid",
+  AFFLICTION = "Affliction", DEMONOLOGY = "Demonology", DESTRUCTION = "Destruction" }
 local KEYS = {
   ITEM_MOD_STRENGTH_SHORT = "STR", ITEM_MOD_AGILITY_SHORT = "AGI", ITEM_MOD_STAMINA_SHORT = "STA",
   ITEM_MOD_INTELLECT_SHORT = "INT", ITEM_MOD_SPIRIT_SHORT = "SPI",
@@ -181,9 +186,9 @@ local KEYS = {
 }
 local LABEL = { STR = "Str", AGI = "Agi", STA = "Sta", INT = "Int", SPI = "Spi", ARMOR = "Armor",
   BLOCKVALUE = "Block value", BLOCK = "Block", DODGE = "Dodge", PARRY = "Parry", DEFENSE = "Defense",
-  AP = "AP", RAP = "Ranged AP", HIT = "Hit", CRIT = "Crit", SP = "Spell power", HEAL = "Healing", MP5 = "MP5", EXP = "Expertise", DPS = "DPS",
+  AP = "AP", RAP = "Ranged AP", HIT = "Hit", CRIT = "Crit", SP = "Spell power", HEAL = "Healing", MP5 = "MP5", EXP = "Expertise", DPS = "DPS", SHADOW = "Shadow damage", FIRE = "Fire damage", PIERCE = "Spell pierce",
   PDPS = "proc DPS", WDPS = "extra swing DPS", HPS = "heal/sec", MIT = "% less damage taken", THREAT = "% threat", RES = "resistance", HASTE = "Haste" }
-local SHOW_ORDER = { "DPS", "STR", "AGI", "STA", "INT", "SPI", "AP", "ARMOR", "BLOCKVALUE", "BLOCK",
+local SHOW_ORDER = { "SHADOW", "FIRE", "PIERCE", "DPS", "STR", "AGI", "STA", "INT", "SPI", "AP", "ARMOR", "BLOCKVALUE", "BLOCK",
   "DODGE", "PARRY", "HIT", "CRIT", "SP", "HEAL", "DEFENSE", "EXP", "PDPS", "WDPS", "HPS", "MIT", "THREAT", "HASTE" }
 local SLOTS = {
   INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_BODY = { 4 },
@@ -239,6 +244,7 @@ local function RawStats(link)
     local key = KEYS[k]
     if key then s[key] = (s[key] or 0) + v end
   end
+  if ns.Effects then ns.Effects.RawSpell(raw, s) end
   if not next(s) and AskAHBlizzAPI then
     local id = link and tonumber(link:match("item:(%d+)"))
     local b = id and AskAHBlizzAPI.Stats(id)
@@ -257,6 +263,7 @@ local function GameStats(link)
     local key = KEYS[k]
     if key then s[key] = (s[key] or 0) + v end
   end
+  if ns.Effects then ns.Effects.RawSpell(raw, s) end
   return s
 end
 local function GetStats(link)
@@ -270,7 +277,10 @@ local function GetStats(link)
   local copy = {}
   for k, v in pairs(s) do copy[k] = v end
   if ns.Effects then ns.Effects.Normalize(copy, link) end
-  if ns.Effects and link then ns.Effects.Add(copy, link, (copy.DPS or 0) > 0) end
+  if ns.Effects and link then
+    ns.Effects.Add(copy, link, (copy.DPS or 0) > 0)
+    ns.Effects.ClassStats(copy, link)
+  end
   return copy
 end
 
@@ -307,7 +317,7 @@ end
 
 function ns.Spec()
   local forced = AskAHDB and AskAHDB.spec          -- AskAH's /askah spec setting, if you use AskAH
-  if forced and forced ~= "auto" and W[forced] then return forced end
+  if forced and forced ~= "auto" and ns.Effects and ns.Effects.SpecOK(forced) then return forced end
   local _, class = UnitClass("player")
   if class == "WARRIOR" then
     -- your talents first (dual spec: whichever spec is active), then gear
@@ -318,7 +328,9 @@ function ns.Spec()
     return "FURY"
   elseif class == "ROGUE" then return "ROGUE"
   elseif class == "HUNTER" then return "HUNTER"
-  elseif class == "MAGE" or class == "WARLOCK" then return "CASTER"
+  elseif class == "WARLOCK" then
+    return (ns.Effects and ns.Effects.ActiveSpec()) or "AFFLICTION"
+  elseif class == "MAGE" then return "CASTER"
   elseif class == "PRIEST" then return "HEALER" end
   return "HYBRID"
 end
@@ -371,7 +383,7 @@ local function DeltaText(new, old)
   local parts = {}
   for _, k in ipairs(SHOW_ORDER) do
     local d = (new[k] or 0) - (old[k] or 0)
-    if math.abs(d) >= 0.05 then
+    if math.abs(d) >= 0.05 and not (ns.Effects and ns.Effects.HideStat(k)) then
       local txt = (k == "DPS" or k == "PDPS" or k == "WDPS" or k == "HPS" or k == "MIT") and ("%+.1f"):format(d) or ("%+d"):format(d > 0 and math.floor(d + 0.5) or -math.floor(-d + 0.5))
       parts[#parts + 1] = (d > 0 and GREEN or RED) .. txt .. " " .. LABEL[k] .. "|r"
     end
@@ -473,6 +485,8 @@ local function UpgradeCheck(r, info, slots, spec, noPawn)
       r.note = "two-hander: not for Prot"
     elseif spec == "PROT" and slots[1] == 17 and info.equipLoc ~= "INVTYPE_SHIELD" then
       r.note = "not a shield: Prot keeps the shield"
+    elseif ns.Effects and ns.Effects.WARLOCK_NAMES[spec] and slots[1] == 17 and main2H then
+      r.note = "your staff fills both hands"
     else
       local slot, oldScore, oldStats
       if #slots == 2 then
@@ -550,7 +564,7 @@ function ns.EvaluateItem(itemID)
     PAWN = nil
     local E = ns.Effects
     local off = E and E.OffSpec and E.OffSpec(spec, W)
-    if off and off ~= spec and W[off] then
+    if off and off ~= spec and E.SpecOK(off) then
       local o = {}
       WORN = E.SpecGear(off)
       local ok = pcall(UpgradeCheck, o, info, slots, off, true)

@@ -99,9 +99,57 @@ G.BG = {
   },
 }
 
+-- Warlock jobs and builds (Dec 31 2026). Builds: Talents Forever (55 of the top 100 Affliction
+-- warlocks play 35/11/5), Timesaver (Dec 27), Skill Capped, ConquestCapped. How to fight and the
+-- matchups are guide advice, not tested here.
+local WARLOCK_JOB = {
+  WSG = {
+    "Mid fight: Corruption on everyone, then Fear their healer.",
+    "Their flag carrier: Bane of Agony and Corruption as they run, Curse of Exhaustion if you have it.",
+    "Peel for your own carrier: Fear one attacker, Death Coil the next.",
+    "Warsong is the best queue for Alliance wins (59% on US realms), and a flag capture pays 180 honor.",
+  },
+  AB = {
+    "Any damage stops someone clicking a flag: keep Corruption on everyone near it.",
+    "Defend from a spot where you see every way in, with your demon on the flag.",
+    "In the big fights, Fear the healer and put your damage spells on everyone else.",
+  },
+  DI = {
+    "Bridges make people stand together: Corruption on all of them, Howl of Terror when they reach you.",
+    "Put a slow or a Fear on their flag carrier while they cross. Stay off the edges yourself.",
+    "Never leave a base empty: one rogue can take it.",
+  },
+  AV = {
+    "Middle fights: Corruption on everyone, Fear their healers. Hit anyone clicking a tower flag.",
+    "Bosses: damage spells up, then Wrack. Have a Healthstone ready.",
+  },
+}
+local WARLOCK_BUILD = {
+  { "Battlegrounds: Affliction 35/11/5 (also the raid build)", {
+    "Affliction 35: Improved Life Tap 2, Suppression 5, Improved Corruption 5, Improved Bane of Agony 2, Amplify Curse 1, Pandemic 3, Malevolence 5, Nightfall 2, Siphon Life 1, Soul Siphon 3, Shadow Mastery 5, Wrack 1.",
+    "Demonology 11: Demonic Embrace 5, Demonic Aegis 2, Fel Vitality 3, Demonic Sacrifice 1. Destruction 5: Improved Shadow Bolt 5.",
+    "Fight: Amplify Curse, Bane of Agony, Corruption, Siphon Life, Fear, then Wrack while all three tick. Save Death Coil for when they reach you.",
+    "Demon: sacrifice the Felhunter for 3% health every 4 seconds, or the Imp for 15% Shadow damage. Players say the buff is lost when you die, so bring Soul Shards.",
+  } },
+  { "Duels, world PvP, no healer: Soul Link 21/30/0 (second spec, level 40)", {
+    "Affliction 21: Suppression 3, Improved Corruption 5, Grim Reach 2, Improved Bane of Agony 2, Amplify Curse 1, Pandemic 2, Malevolence 2, Nightfall 2, Curse of Exhaustion 1, Siphon Life 1.",
+    "Demonology 30: Demonic Embrace 5, Unholy Power 1, Demonic Aegis 2, Fel Vitality 3, Demonic Energies 2, Demonic Sacrifice 1, Master Summoner 2, Decimation 2, Fel Domination 1, Demonic Brand 2, Soul Link 1, Demonic Knowledge 3, Master Demonologist 5.",
+    "Never press Demonic Sacrifice here: your demon takes 30% of every hit. Felhunter against casters, Voidwalker against melee. Heal it with Health Funnel.",
+  } },
+  { "Who to fight", {
+    "Good for you: warriors (wait for Berserker Rage, then Fear) and mages.",
+    "Even: rogues, warlocks, paladins, druids, shamans (kill Tremor Totem first). Soul Link does better into paladins and druids.",
+    "Hard: hunters (fight near a pillar, hit the hunter) and priests (they dispel; remove Fear Ward first).",
+  } },
+  { "Gear", {
+    "Affliction: Spell Power or Shadow damage, Stamina, Intellect, Spirit, hit, crit. Soul Link: Stamina first. No tested PvP numbers exist.",
+  } },
+}
+
 G.GENERAL = {
   "A win gives 100 Rank Points, a loss 25. Marks: about 3 for a win, 1 for a loss.",
-  "Arms basics: Mortal Strike healers, Hamstring anyone who runs, Intercept to close gaps, Berserker Rage to break fears, Pummel heals (Berserker Stance), Overpower dodgers in Battle Stance.",
+  { "WARRIOR", "Arms basics: Mortal Strike healers, Hamstring anyone who runs, Intercept to close gaps, Berserker Rage to break fears, Pummel heals (Berserker Stance), Overpower dodgers in Battle Stance." },
+  { "WARLOCK", "Curse of Tongues on casters, Shadow Ward before an enemy Shadow Bolt. Undead can break Fear every 2 minutes, and orcs can remove your curses every 3." },
   "Forever buffed bandages, food, potions and Healthstones by 25%: use them between fights.",
 }
 
@@ -125,12 +173,26 @@ function G.Lines(key)
   if b.bases then add(S.MUTED .. b.bases .. "|r") end
   add(" "); add(S.BLUE .. "Plan (Alliance)|r")
   for i, l in ipairs(b.plan.Alliance) do add(("%d. %s"):format(i, l)) end
-  add(" "); add(S.BLUE .. "Your job as Arms|r")
-  for _, l in ipairs(b.arms) do add("- " .. l) end
+  local _, class = UnitClass("player")
+  local job = class == "WARRIOR" and b.arms or class == "WARLOCK" and WARLOCK_JOB[key]
+  if job then
+    add(" "); add(S.BLUE .. (class == "WARRIOR" and "Your job as Arms|r" or "Your job as a warlock|r"))
+    for _, l in ipairs(job) do add("- " .. l) end
+  end
   add(" "); add(S.BLUE .. "Good to know|r")
-  for _, l in ipairs(b.tips) do add("- " .. l) end
+  for _, l in ipairs(b.tips) do
+    if class == "WARRIOR" or not l:find("Premier Plate") then add("- " .. l) end
+  end
   add(" "); add(S.BLUE .. "Every battleground|r")
-  for _, l in ipairs(G.GENERAL) do add("- " .. l) end
+  for _, l in ipairs(G.GENERAL) do
+    if type(l) == "string" then add("- " .. l) elseif l[1] == class then add("- " .. l[2]) end
+  end
+  if class == "WARLOCK" then
+    for _, sec in ipairs(WARLOCK_BUILD) do
+      add(" "); add(S.BLUE .. sec[1] .. "|r")
+      for _, l in ipairs(sec[2]) do add("- " .. l) end
+    end
+  end
   if ns.Timers and ns.Timers.state and ns.Timers.state.key == key then
     local hint = ns.Timers.Hint and ns.Timers.Hint()
     if hint then add(" "); add(S.BLUE .. "Right now|r"); add(hint) end

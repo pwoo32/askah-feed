@@ -111,6 +111,7 @@ end
 
 ns.Route.Register({
   key = "av",
+  class = "WARRIOR",
   title = "Fastest Stormpike Exalted (Alterac Valley)",
   foot = "Forever data: quests, prerequisites and coordinates from Forever's QuestieDB; route from the Nov 25 AV hotfix.  /aq av stats: your own numbers.",
   phases = PHASES,
