@@ -61,12 +61,14 @@ function ns.Money(c)
   return table.concat(out, " ")
 end
 
--- Gold: Blizzard API data first, then what you saw in game, then the database.
+-- Gold: what the game showed, then the Blizzard API, then the bundled database.
 local function Gold(id, q)
+  local learned = AskQuestDB.liveQuestData and AskQuestDB.liveQuestData[id]
+  if learned and learned.gold ~= nil then return learned.gold end
+  local seen = AskQuestDB.gold and AskQuestDB.gold[id]
+  if seen ~= nil then return seen end
   local api = ns.blizzGold and ns.blizzGold[id]
   if api then return api end
-  local seen = AskQuestDB.gold and AskQuestDB.gold[id]
-  if seen then return seen end
   return q[GOLD]
 end
 ns.Gold = Gold
@@ -176,6 +178,41 @@ local function QuestieField(id, field)
 end
 
 ns.QuestieField = QuestieField
+local questKindCache = {}
+function ns.QuestieKind(id)
+  if questKindCache[id] ~= nil then return questKindCache[id] or nil end
+  if not questieDB then QuestieField(id, "name") end
+  if not questieDB then return nil end
+
+  -- Prefer Questie's semantic predicates and constants; tag IDs can vary by
+  -- client flavor and Questie applies its own Forever corrections.
+  for _, method in ipairs({ "IsDungeonQuest", "IsRaidQuest" }) do
+    if type(questieDB[method]) == "function" then
+      local ok, value = pcall(questieDB[method], id)
+      if ok and value then questKindCache[id] = 2; return 2 end
+    end
+  end
+  if type(questieDB.IsGroupQuest) == "function" then
+    local ok, value = pcall(questieDB.IsGroupQuest, id)
+    if ok and value then questKindCache[id] = 1; return 1 end
+  end
+
+  local tag
+  if type(questieDB.GetQuestTagInfo) == "function" then
+    local ok, value = pcall(questieDB.GetQuestTagInfo, id)
+    if ok and type(value) == "number" then tag = value end
+  end
+  local ids = questieDB.questTagIds or {}
+  if tag ~= nil and ids.ELITE ~= nil and tag == ids.ELITE then questKindCache[id] = 1; return 1 end
+  if tag ~= nil and ((ids.DUNGEON ~= nil and tag == ids.DUNGEON)
+      or (ids.RAID ~= nil and tag == ids.RAID)
+      or (ids.RAID_10 ~= nil and tag == ids.RAID_10)
+      or (ids.RAID_25 ~= nil and tag == ids.RAID_25)) then
+    questKindCache[id] = 2; return 2
+  end
+  if tag ~= nil then questKindCache[id] = false end
+  return nil
+end
 function ns.HasQuestie()
   if not questieDB then QuestieField(7, "name") end -- loads it if Questie is ready
   return questieDB ~= nil
@@ -515,18 +552,45 @@ local HELP = {
     { "tracker on|off", "[x, y] of the nearest mob/object in front of each objective in Questie's tracker; click it to ping the map" },
     { "docks", "boats, zeppelins and trams in this zone and where they go (markers on the world map)" },
     { "dock here", "or: dock add <text>, docks on|off, docks banner off - fix or add a dock marker" },
-    { "guide", "where the Prot leveling guide sends you now (\"best for me\" follows it)" },
+    { "guide", "where the leveling guide sends you now (\"best for me\" follows it)" },
     { "guide on|off", "let \"best for me\" follow the leveling guide" },
-    { "offspec auto|arms|prot|fury|off", "dual spec: also check rewards for your other spec" },
+    { "offspec auto|arms|prot|fury|off", "dual spec: also check rewards for your other spec", "WARRIOR" },
+    { "offspec auto|off", "dual spec: also check rewards for your other talent spec", "WARLOCK" },
+  } },
+  { "Warlock 1 to 60", {
+    { "warlock", "step-by-step 1-60: demon quests, wands, talents, trainer spells, zones; ticks itself" },
+    { "bis", "level 60 gear: the best set, where each piece comes from, what to buy on the AH; ticks what you own" },
+    { "next", "print the next step and pin it on your map" },
+    { "guides", "the guides menu (also: Guides button, or Ctrl-click the minimap button)" },
+  }, "WARLOCK" },
+  { "Road to 60", {
+    { "60", "or: route - step-by-step 56-60 plan: Hyjal, every dungeon quest, Onyxia/UBRS/Scholomance keys, Tier 0.5, raids; ticks itself" },
+    { "next", "print the next step of the Road to 60 and pin it on your map" },
+    { "hyjal", "fastest Mount Hyjal route to 60, with the Horn of Ve'han chain; ticks itself" },
+    { "hyjal next", "print the next Hyjal step and pin it on your map" },
+    { "horn", "Horn of Ve'han chain from where you are, every objective pinned" },
+    { "guides", "the guides menu (also: Guides button, or Ctrl-click the minimap button)" },
+  }, "WARRIOR" },
+  { "Prot BiS", {
+    { "bis", "where to get every pre-raid BiS piece: boss, drop chance, quest giver, vendor, recipe, BoE/AH; ticks what you own" },
+  }, "WARRIOR" },
+  { "Alterac Valley", {
+    { "av", "Fastest Stormpike Exalted: step-by-step window with coordinates, auto-ticks and a rep bar", "WARRIOR" },
+    { "av plan", "the old one-page AV plan text" },
+    { "av stats", "your measured rep, honor and XP per match and per hour, and hours left to each standing" },
+    { "av bar on|off", "the in-match timer (says when it's safe to kill Drek'Thar); right-click it for the guide" },
   } },
 }
 
 local function ShowHelp()
   ns.Print("ask about quests (type /aq then your question). Switches are also in Esc > Options > AddOns > AskQuest.")
+  local _, class = UnitClass("player")
   for _, group in ipairs(HELP) do
-    print("  |cff33ccff" .. group[1] .. "|r")
-    for _, c in ipairs(group[2]) do
-      print(("     |cffffd200%s|r  %s"):format(c[1], c[2]))
+    if not group[3] or group[3] == class then
+      print("  |cff33ccff" .. group[1] .. "|r")
+      for _, c in ipairs(group[2]) do
+        if not c[3] or c[3] == class then print(("     |cffffd200%s|r  %s"):format(c[1], c[2])) end
+      end
     end
   end
 end
@@ -541,6 +605,36 @@ SlashCmdList.ASKQUEST = function(msg)
     if ns.OpenOptions then ns.OpenOptions() end
     return
   end
+  if (lower == "av" or lower:match("^av%s")) and ns.AV then
+    ns.AV.Command(strtrim(lower:sub(3)))
+    return
+  end
+  if (lower == "60" or lower == "route" or lower == "road" or lower == "road to 60" or lower == "attune" or lower == "attunements") and ns.Route then
+    ns.Route.Toggle()
+    return
+  end
+  if (lower == "warlock" or lower == "warlock next") and ns.Route then
+    if lower == "warlock next" then ns.Route.PrintNext("warlock") else ns.Route.Toggle("warlock") end
+    return
+  end
+  if (lower == "guides" or lower == "guide") and ns.GuideMenu then ns.GuideMenu() return end
+  if (lower == "horn" or lower == "horn next") and ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.horn then
+    if lower == "horn next" then ns.Route.PrintNext("horn") else ns.Route.Open("horn") end
+    return
+  end
+  if (lower == "hyjal" or lower == "hyjal next") and ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.hyjal then
+    if lower == "hyjal next" then ns.Route.PrintNext("hyjal") else ns.Route.Toggle("hyjal") end
+    return
+  end
+  if (lower == "bis" or lower == "gear" or lower == "prot bis") and ns.Route and ns.Route.GUIDES and ns.Route.GUIDES.bis then
+    local wl = ns.Route.GUIDES.wlbis
+    ns.Route.Toggle(wl and ns.Route.Allowed(wl) and lower ~= "prot bis" and "wlbis" or "bis")
+    return
+  end
+  if lower == "next" and ns.Route then
+    ns.Route.PrintNext()
+    return
+  end
   if lower == "guide" then
     ns.Print(ns.Guide and ns.Guide.Describe(UnitLevel("player") or 1) or "guide not loaded.")
     if AskQuestDB.noGuide then ns.Print("guide is off for \"best for me\" (/aq guide on).") end
@@ -549,19 +643,21 @@ SlashCmdList.ASKQUEST = function(msg)
   local os = lower:match("^offspec%s*(%a*)$")
   if os then
     local map = { arms = "ARMS", prot = "PROT", protection = "PROT", fury = "FURY", off = "off", auto = "auto" }
-    if map[os] then
+    if map[os] and os ~= "auto" and os ~= "off" and not (ns.Effects and ns.Effects.SpecOK(map[os])) then
+      ns.Print(os .. " isn't a spec for your class.")
+    elseif map[os] then
       local v = (os ~= "auto") and map[os] or nil
       AskQuestDB.offspec = v
       if AskAHDB then AskAHDB.offspec = v end
       ns.Print("other spec for quest rewards: " .. os .. ".")
     else
       local off = ns.Effects and ns.Effects.OffSpec(ns.Spec())
-      ns.Print("other spec: " .. tostring(off or "none") .. ".  /aq offspec auto|arms|prot|fury|off")
+      ns.Print("other spec: " .. tostring(off or "none") .. ".  /aq offspec auto|" .. (ns.Effects and ns.Effects.Class() == "WARRIOR" and "arms|prot|fury|" or "") .. "off")
     end
     return
   end
   if lower == "guide off" then AskQuestDB.noGuide = true ns.Print("\"best for me\" no longer follows the leveling guide.") return end
-  if lower == "guide on" then AskQuestDB.noGuide = nil ns.Print("\"best for me\" follows the Prot leveling guide.") return end
+  if lower == "guide on" then AskQuestDB.noGuide = nil ns.Print("\"best for me\" follows the leveling guide.") return end
   if lower == "data" or lower == "sources" then
     local n = 0
     for _ in pairs(Q) do n = n + 1 end

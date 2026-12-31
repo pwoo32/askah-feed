@@ -174,6 +174,10 @@ end
 -- As you move, the nearest spot changes: check every few seconds.
 local function Tick()
   if not Enabled() then return end
+  -- Battlegrounds, arenas and dungeons: quest spawns are never here, and a 40-player
+  -- AV is busy enough. Skip the walk over Questie's spawn lists (and the tracker redraw).
+  local inInst = IsInInstance and IsInInstance()
+  if inInst then return end
   local changed = false
   for line in pairs(decorated) do
     local c = line.aqCoord

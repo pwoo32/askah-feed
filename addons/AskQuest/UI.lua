@@ -403,7 +403,7 @@ local function Create()
   ns.Skin(window, "AskQuest |cffffffffQuest chart|r", 34)
 
   box = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
-  box:SetSize(totalW - 90, 22)
+  box:SetSize(totalW - 176, 22)
   box:SetPoint("TOPLEFT", 24, -42)
   box:SetAutoFocus(false)
   box:SetScript("OnEnterPressed", function(self) Run(self:GetText()) self:ClearFocus() end)
@@ -414,6 +414,11 @@ local function Create()
   ask:SetPoint("LEFT", box, "RIGHT", 8, 0)
   ask:SetText("Ask")
   ask:SetScript("OnClick", function() Run(box:GetText()) end)
+  local guides = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+  guides:SetSize(80, 22)
+  guides:SetPoint("LEFT", ask, "RIGHT", 6, 0)
+  guides:SetText("Guides")
+  guides:SetScript("OnClick", function(self) if ns.GuideMenu then ns.GuideMenu(self) end end)
 
   local prev
   for _, def in ipairs(QUICK) do
